@@ -12,6 +12,7 @@ var hurry := false
 var work := 0.0                   # Hände beschäftigt
 var face := 0.0
 var bagged: Node3D
+var platt := 0.0                  # so lange plattgedrückt
 
 static func make(l: Dictionary) -> Figure:
 	var f := Figure.new(); var skin := Kit.col(l.get("skin", "f0b48f"), .25); var coat := Kit.col(l.coat, .3); var dark := Kit.col("2a2a35", .5); var hatc := Kit.col(l.get("hatc", City.TEAL), .35)
@@ -51,5 +52,6 @@ func _process(dt: float) -> void:
 		feet[i].position = Vector3(x * .17, maxf(0, g) * .2 * m, cos(t + (0.0 if i == 0 else PI)) * .24 * m)
 		var up := .75 if hurry and speed > .5 else .0
 		hands[i].position = hands[i].position.lerp(Vector3(x * (.47 - up * .06), .55 + up * .55 + absf(s) * .07 * m, .1 - g * .24 * m) if work <= 0 else Vector3(x * .16, .72 + sin(t * 9 + i * 2) * .06, .5), 1 - exp(-16 * dt))
-	if dizzy: body.rotation.z += sin(t * 2.4) * .22; body.rotation.x += cos(t * 1.9) * .12
+	platt = maxf(0, platt - dt); if platt > 0: var q := smoothstep(0.0, .35, platt); body.scale = Vector3(1 + .5 * q, 1 - .82 * q, 1 + .5 * q)
+	if dizzy and platt <= 0: body.rotation.z += sin(t * 2.4) * .22; body.rotation.x += cos(t * 1.9) * .12
 	for i in pack.get_child_count(): var c := pack.get_child(i) as Node3D; c.rotation.z = sin(t - i * .35) * .035 * (i + 1) * (.4 + m)

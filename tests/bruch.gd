@@ -9,7 +9,8 @@ func wait(s: float) -> void:
 func snap(n: String) -> void:
 	for i in 2: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("/tmp/b_%s.png" % n)
+	if OS.has_feature("web"): JavaScriptBridge.eval("window.__snap('%s','%s')" % [n, Marshalls.raw_to_base64(get_viewport().get_texture().get_image().save_png_to_buffer())], true)
+	else: get_viewport().get_texture().get_image().save_png("/tmp/b_%s.png" % n)
 func tipp(p: Vector2, hold := .06) -> void:
 	var q := get_window().get_final_transform() * p
 	for d: bool in [true, false]: var e := InputEventScreenTouch.new(); e.index = 0; e.position = q; e.pressed = d; Input.parse_input_event(e); Input.flush_buffered_events(); await wait(hold)
@@ -32,10 +33,12 @@ func neu() -> void:
 	if g: g.queue_free(); await get_tree().process_frame
 	Game.again = false; g = load("res://scenes/main.tscn").instantiate(); add_child(g); await wait(.4)
 
+## Ohne 3D-Bild und mit dreifachem Tempo, nur für Fotos wird das Bild eingeschaltet
 func _ready() -> void:
+	Game.nr = 0
 	for a in OS.get_cmdline_user_args(): if a.contains("x") and a.split("x")[0].is_valid_int(): get_window().size = Vector2i(int(a.split("x")[0]), int(a.split("x")[1]))
 	await wait(.1); await neu(); await wait(1.0); await snap("titel")
-	await tipp(g.hud._btn["start"].get_center()); ok(g.state == "spiel", "Start per Tipp"); await wait(1.6); await snap("start")
+	await tipp(g.hud._btn["ort0"].get_center()); ok(g.state == "spiel", "Start per Tipp"); await wait(1.6); await snap("start")
 	# Laufen per Tipp
 	var p0 := g.me.position; await auf(Vector3(13, 0, 19.4)); await wait(1.2); ok(p0.distance_to(g.me.position) > 1.5, "Hingelaufen %.1f m" % p0.distance_to(g.me.position))
 	# Durch die Gasse zur Hintertür
@@ -43,7 +46,7 @@ func _ready() -> void:
 	ok(await tu("tuer") and g.flags.has("tuer"), "Schloss geknackt")
 	# Wache in der Bank ablenken und beobachten
 	for x in g.guards: x.set_process(false); x.position.x += 100
-	await hin(Vector3(20, 0, 7.4)); await tu("schalter"); ok(g.cam_off, "Kamera aus"); ok(not g.alarm, "Noch kein Alarm"); await snap("buero")
+	await hin(Vector3(20, 0, 7.4)); await tu("schalter"); ok(g.city.linse_aus > 0, "Kamera aus"); ok(not g.alarm, "Noch kein Alarm"); await snap("buero")
 	for x in g.guards: x.position.x -= 100; x.set_process(true)
 	var w := g.guards[0]; w.position = Vector3(21.5, 0, 13); w.look = 0; w.state = "runde"; w.way.clear(); w.wait = 60; await hin(Vector3(21.5, 0, 10.5)); await wait(.2); await snap("anschleichen")
 	ok(await tu("sack") and w.dizzy > 5, "Sack über den Kopf"); await wait(.4); await snap("sack")
@@ -69,4 +72,4 @@ func _ready() -> void:
 	g.me.position = Vector3(31.9, 0, 5); g.last_seen = g.me.position; g._finish({"id": "setzen", "tool": "wand", "stand": Vector3(31.9, 0, 14.5)}); var e2: Dictionary = g.city.panels[-1]; ok(e2.get("mine", false) and e2.shut if e2.has("shut") else e2.get("mine", false), "Wand in der Gasse")
 	await wait(.5); g.guards[-1].position = Vector3(31.9, 0, 17); g.guards[-1].dizzy = 0; g.guards[-1].state = "jagd"; g.guards[-1]._go(Vector3(31.9, 0, 5)); g.city.fill(Vector2(29.5, 6), Vector2(30, 18), 1, 1); g.city.fill(Vector2(20.5, 6), Vector2(22, 6.5), 1, 1); g.city.fill(Vector2(11, 6.5), Vector2(14, 7), 1, 1); g.guards[-1]._go(Vector3(31.9, 0, 5)); await wait(3.4); await snap("rammen"); ok(e2.hp < 6, "Polizist rammt die Wand, hält noch %.1f" % e2.hp)
 	var c := g.guards[-1]; g.me.position = Vector3(38, 0, 28); c.position = Vector3(37, 0, 28); c.look = PI / 2; c.state = "jagd"; g.way.clear(); await wait(.7); await snap("fassen"); await wait(3); ok(g.state == "ende" and not g.flags.sieg, "Erwischt"); await wait(1); await snap("erwischt")
-	print("Aufrufe ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "  Fehler: ", bad); get_tree().quit()
+	print("Aufrufe ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "  Fehler: ", bad); print("ENDE"); get_tree().quit()

@@ -12,6 +12,7 @@ func _ready() -> void:
 	for i in 10: var p := AudioStreamPlayer.new(); add_child(p); pool.append(p)
 	add_child(music); music.volume_db = -11
 func get_s(n: String) -> AudioStream:
+	if not _c.has(n) and n in ["wuff", "tuut", "stampf"]: _c[n] = bau(n)
 	if not _c.has(n): _c[n] = load("res://assets/sfx/%s.%s" % [n, "ogg" if ResourceLoader.exists("res://assets/sfx/%s.ogg" % n) else "wav"])
 	return _c[n]
 func play(n: String, db := 0.0, pitch := 1.0) -> void:
@@ -29,3 +30,15 @@ func toggle() -> void:
 	on = not on; music.stream_paused = not on
 	for n: String in loops: if not on: loops[n].stream_paused = true
 	if on and _song != "" and not music.playing: music.play()
+
+## Kleine Klänge aus Code: Bellen, Zugpfiff, Stempel
+func bau(n: String) -> AudioStreamWAV:
+	var hz := 22050; var l: float = {"wuff": .16, "tuut": 1.1, "stampf": .22}[n]; var c := int(l * hz); var d := PackedByteArray(); d.resize(c * 2); var ph := 0.0; var pl := 0.0
+	for i in c:
+		var x := float(i) / c; var v := 0.0
+		match n:
+			"wuff": ph += TAU * lerpf(430, 170, x) / hz; v = (sin(ph) + .6 * sin(ph * 2) + .35 * sin(ph * 3.02) + randf_range(-.35, .35)) * sin(PI * pow(x, .45)) * .42
+			"tuut": ph += TAU * 392 / hz; pl += TAU * 494 / hz; v = (sin(ph) + sin(pl) + .3 * sin(ph * 2) + randf_range(-.12, .12)) * minf(1, minf(x * 14, (1 - x) * 5)) * .3
+			"stampf": ph += TAU * lerpf(120, 45, x) / hz; v = (sin(ph) + randf_range(-.5, .5) * (1 - x) * (1 - x)) * (1 - x) * .7
+		d.encode_s16(i * 2, int(clampf(v, -1, 1) * 30000))
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = hz; w.data = d; return w

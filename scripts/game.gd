@@ -1,16 +1,21 @@
 class_name Game
 extends Node3D
-## Ein Bruch: rein in die Bank, Tresor leeren, Beute ins Auto, weg.
+## Ein Bruch: rein, Beute holen, ab ins Auto. Was wo steht, legt der Ort fest (scripts/orte)
 const HERO := {"coat": "e9a21f", "mask": "2a2f3f", "hat": "muetze", "hatc": "1c8c86", "scarf": "1c8c86", "glove": "2a2f3f", "nose": 1.25}
-const CAR := Vector3(9, 0, 22.0)
-const FORBID := Rect2(14.5, 6, 15, 5.7)
 const CAP := 6
-const DOOR := Vector3(21.25, 0, 6.25)
-const SAFE := Vector3(23.75, 0, 9)
-const BOX := Vector3(14.75, 0, 10.4)
-const LENS := Vector3(19.75, 2.2, 6.9)
+## Name, Trick in einem Satz, Symbol, Kartenfarbe
+const ORTE := [["Bank am Kai", "Leise rein, Tresor leer", "tresor", "1c8c86"], ["Museum", "Weich den Lasern aus", "nase", "b0506e"], ["Villa Protz", "Hunde lieben Wurst", "hund", "3b4a86"], ["Keksfabrik", "Alles läuft vom Band", "keks", "b06a2c"], ["Goldzug", "Er hält nur kurz!", "zug", "c23f30"]]
+static func ort(i: int) -> City:
+	match i:
+		1: return OrtMuseum.new()
+		2: return OrtVilla.new()
+		3: return OrtFabrik.new()
+		4: return OrtZug.new()
+	return OrtBank.new()
+static var nr := 0
+static var best := {}             # Ort -> [Sterne, Beute]
 static var again := false
-var city := City.new()
+var city: City
 var cam := Camera3D.new()
 var sun := DirectionalLight3D.new()
 var me := Node3D.new()
@@ -38,15 +43,14 @@ var loot: Array[Dictionary] = []
 var bag: Array[int] = []
 var trunk := 0
 var total := 0
-var tools := {"dyn": 2, "wand": 3, "ente": 2}
+var tools := {}
 var armed := ""
 var ghost: MeshInstance3D
 var spot := Vector3.ZERO
 var spot_ok := false
 var flags := {}
-var cam_off := false
-var lens_sus := 0.0
-var lens: Guard
+var lenses: Array[Guard] = []
+var dogs: Array[Hund] = []
 var ducks: Array[Dictionary] = []
 var bits: Array[Dictionary] = []
 var shake := 0.0
@@ -61,8 +65,6 @@ var view := Vector3(22, 0, 14)
 var dist := 74.0
 var info := {}
 var tilt := ColorRect.new()
-var vault_door: Node3D
-var back_door: Node3D
 var ui := CanvasLayer.new()
 # Grafik passt sich an
 var level := 0
@@ -77,12 +79,12 @@ func _ready() -> void:
 		if InputMap.has_action(a[0]): continue
 		InputMap.add_action(a[0])
 		for c: int in [a[1], a[2]]: var e := InputEventKey.new(); e.physical_keycode = c; InputMap.action_add_event(a[0], e)
-	add_child(city)
-	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color("1c5f55"); var we := WorldEnvironment.new(); we.environment = e; add_child(we)
-	sun.rotation_degrees = Vector3(-52, -48, 0); sun.light_color = Color("fff0d2"); sun.shadow_enabled = true; sun.shadow_normal_bias = 2.0; sun.shadow_bias = .06; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.shadow_blur = 1.6; add_child(sun)
+	city = ort(nr); city.g = self; tools = city.werkzeug.duplicate(); Kit.material().set_shader_parameter("g_amb", Vector3(city.amb.r, city.amb.g, city.amb.b)); add_child(city); _load()
+	var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = city.himmel; var we := WorldEnvironment.new(); we.environment = e; add_child(we)
+	sun.rotation_degrees = Vector3(-52, -48, 0); sun.light_color = city.sonne; sun.shadow_enabled = true; sun.shadow_normal_bias = 2.0; sun.shadow_bias = .06; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.shadow_blur = 1.6; add_child(sun)
 	cam.fov = 24; cam.near = 6; cam.far = 170; add_child(cam)
-	fig = Figure.make(HERO); me.add_child(fig); me.position = Vector3(10.6, 0, 20.2); fig.face = 2.4; fig.rotation.y = 2.4; add_child(me)
-	_bank_things(); _people(); _cars()
+	fig = Figure.make(HERO); me.add_child(fig); me.position = city.start; fig.face = 2.4; fig.rotation.y = 2.4; add_child(me)
+	_things_in(); _people(); _cars(); view = city.mitte
 	var tm := ShaderMaterial.new(); tm.shader = load("res://shaders/tilt.gdshader"); tilt.material = tm; tilt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); tilt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ui); ui.add_child(tilt); hud.g = self; ui.add_child(hud)
 	get_window().size_changed.connect(_fit); _fit(); base_level = 1 if info.get("coarse", false) else 0; _level(base_level)
@@ -90,7 +92,20 @@ func _ready() -> void:
 	if again: start()
 	_camera(10)
 
-func start() -> void: state = "spiel"; again = true; Sfx.play("deckel")
+func start() -> void: state = "spiel"; again = true; Sfx.play("deckel"); hud.say(city.auftakt, 5)
+## Anderen Ort laden. los = gleich losspielen, sonst zurück zur Auswahl
+func wechsel(i: int, los := true) -> void: Sfx.play("klick"); nr = i; again = los; Sfx.loop("glocke", false); Sfx.loop("sirene", false); get_tree().reload_current_scene()
+
+func _load() -> void:
+	if best.size(): return
+	var c := ConfigFile.new(); if c.load("user://bruchbude.cfg") != OK: return
+	for i in ORTE.size(): var b: Variant = c.get_value("best", str(i), []); if b is Array and (b as Array).size() == 2: best[i] = b
+func _save(n: int) -> void:
+	var b: Array = best.get(nr, [0, 0]); best[nr] = [maxi(b[0], n), maxi(b[1], trunk)]; if "--test" in OS.get_cmdline_user_args(): return
+	var c := ConfigFile.new(); for i: int in best: c.set_value("best", str(i), best[i])
+	c.save("user://bruchbude.cfg")
+## Die drei Sterne: Beute, alles, Sonderziel
+func stars() -> Array: var w: bool = flags.get("sieg", false); return [w, w and trunk >= total, w and city.drittes()]
 
 func _fit() -> void:
 	if OS.has_feature("web"):
@@ -101,23 +116,14 @@ func _fit() -> void:
 	w.content_scale_size = Vector2i(css * k); hud.safe_k = k; _scale3d()
 
 # ---------- Aufbau ----------
-func _bank_things() -> void:
-	# Hintertür
-	var k := Kit.new(); k.box(Vector3(.75, 1.25, 0), Vector3(1.46, 2.5, .22), Kit.col(City.PLUM, .5), .08, 2); k.box(Vector3(.75, 1.7, .1), Vector3(.8, .7, .08), Kit.col("35607a", .9), .04); k.ball(Vector3(1.25, 1.1, .16), Vector3.ONE * .09, Kit.col(City.MUST, .9), 10); k.ball(Vector3(1.25, 1.1, -.16), Vector3.ONE * .09, Kit.col(City.MUST, .9), 10)
-	k.box(Vector3(.75, 2.78, 0), Vector3(1.6, .5, .5), Kit.col(City.CREAM, .2), .07); back_door = k.node(); back_door.position = Vector3(20.5, 0, 6.25); add_child(back_door); city.fill(Vector2(20.5, 6), Vector2(22, 6.5), 1, 1)
-	# Tresortür: großes Rad
-	var v := Kit.new(); var r := Basis(Vector3.FORWARD, PI / 2); v.cyl(Vector3(.16, .95, 1), 1.0, .34, Kit.col("a9b6c4", .85), 26, r, .1); v.cyl(Vector3(-.12, .95, 1), .72, .12, Kit.col("8796a8", .85), 24, r, .04)
-	v.lathe(Vector3(-.3, .95, 1), [[.3, -.04], [.36, 0], [.3, .04], [.24, 0], [.3, -.04]], Kit.col(City.MUST, .9), 18, r)
-	for i in 4: v.box(Vector3(-.3, .95, 1), Vector3(.07, .07, .9), Kit.col(City.MUST, .9), .03, 1, Basis(Vector3.RIGHT, i * PI / 4))
-	for i in 8: v.ball(Vector3(-.13, .95, 1) + Basis(Vector3.RIGHT, i * PI / 4) * Vector3(0, .85, 0), Vector3.ONE * .07, Kit.col(City.CREAM, .9), 8)
-	vault_door = v.node(); vault_door.position = Vector3(23.75, 0, 8); add_child(vault_door); city.fill(Vector2(23.5, 8), Vector2(24, 10), 1, 1)
-	# Schalterkasten und Kamera
-	var s := Kit.new(); s.box(Vector3(14.6, 1.3, 10.4), Vector3(.2, .8, .62), Kit.col("a9b6c4", .6), .06, 2); s.box(Vector3(14.74, 1.35, 10.4), Vector3(.12, .3, .14), Kit.col(City.RED, .8), .04, 2, Basis(Vector3.BACK, .5)); add_child(s.node())
-	lens = Guard.new(); lens.g = self; var ck := Kit.new(); ck.box(Vector3(0, 0, .1), Vector3(.32, .28, .62), Kit.col(City.CREAM, .6), .1, 2); ck.cyl(Vector3(0, 0, .36), .12, .14, Kit.col("35607a", .95), 12, Basis(Vector3.RIGHT, PI / 2)); ck.ball(Vector3(0, .17, -.1), Vector3.ONE * .06, Kit.col(City.RED, .9), 8)
-	add_child(lens); lens.set_process(false); lens.fig.queue_free(); lens.fig = null; lens.position = Vector3(LENS.x, 0, LENS.z); lens.reach = 5.6; lens.fov = .8; var cn := ck.node(); cn.position = Vector3(0, LENS.y, 0); cn.name = "Kopf"; lens.add_child(cn)
+func _things_in() -> void:
+	# Kameras an der Wand
+	for e in city.linsen:
+		var n := Guard.new(); n.g = self; var ck := Kit.new(); ck.box(Vector3(0, 0, .1), Vector3(.32, .28, .62), Kit.col(City.CREAM, .6), .1, 2); ck.cyl(Vector3(0, 0, .36), .12, .14, Kit.col("35607a", .95), 12, Basis(Vector3.RIGHT, PI / 2)); ck.ball(Vector3(0, .17, -.1), Vector3.ONE * .06, Kit.col(City.RED, .9), 8)
+		add_child(n); n.set_process(false); n.fig.queue_free(); n.fig = null; n.position = Vector3(e.at.x, 0, e.at.z); n.reach = e.reach; n.fov = .8; var cn := ck.node(); cn.position = Vector3(0, e.at.y, 0); cn.name = "Kopf"; n.add_child(cn); n.set_meta("e", e); lenses.append(n)
 	# Beute
-	for e: Array in [["sack", 24.9, 8.0, 2000], ["sack", 25.7, 8.3, 2000], ["sack", 24.9, 9.9, 2000], ["sack", 25.8, 9.8, 2000], ["gold", 27.0, 8.1, 5000], ["gold", 27.0, 9.8, 5000], ["sack", 27.9, 8.2, 2000], ["sack", 28.0, 9.8, 2000], ["stein", 28.7, 9.0, 12000]]:
-		var n := loot_mesh(e[0]); n.position = Vector3(e[1], 0, e[2]); n.rotation.y = randf() * 6; add_child(n); loot.append({"kind": e[0], "node": n, "worth": e[3], "at": n.position}); total += e[3]
+	for e: Array in city.beute:
+		var n := loot_mesh(e[0]); n.position = Vector3(e[1], 0, e[2]); n.rotation.y = randf() * 6 if e[0] in ["sack", "gold", "stein"] else 0.0; add_child(n); loot.append({"kind": e[0], "node": n, "worth": e[3], "at": n.position, "kg": {"nase": 4, "klo": 3}.get(e[0], 1)}); total += e[3]
 	ghost = MeshInstance3D.new(); ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ghost.visible = false; add_child(ghost)
 
 func loot_mesh(kind: String) -> MeshInstance3D:
@@ -126,27 +132,47 @@ func loot_mesh(kind: String) -> MeshInstance3D:
 		"sack": k.lathe(Vector3.ZERO, [[0, 0], [.26, .02], [.34, .16], [.3, .38], [.12, .54], [.09, .58], [.17, .68], [0, .66]], Kit.col("cda96d", .15), 12); k.lathe(Vector3.ZERO, [[.11, .52], [.14, .55], [.11, .59]], Kit.col(City.RED, .4), 10); k.cyl(Vector3(0, .24, .27), .13, .06, Kit.col(City.TEAL, .4), 12, Basis(Vector3.RIGHT, PI / 2 - .1))
 		"gold": for i: Vector2 in [Vector2(-.16, 0), Vector2(.16, 0), Vector2(0, .2)]: k.box(Vector3(i.x, .1 + i.y, 0), Vector3(.29, .19, .6), Kit.col("ffc53a", .95), .04, 1, Basis.IDENTITY, Vector2(.75, .88))
 		"stein": k.lathe(Vector3(0, .1, 0), [[0, 0], [.34, .36], [.36, .42], [.22, .56], [0, .56]], Kit.col("ff7fa8", .98), 8); k.lathe(Vector3.ZERO, [[.3, 0], [.26, .1], [.12, .16], [0, .16]], Kit.col(City.PLUM, .6), 12)
+		"nase": k.lathe(Vector3.ZERO, [[0, 0], [.5, 0], [.5, .12], [.3, .16], [0, .16]], Kit.col(City.PLUM, .6), 16); City.nase(k, Vector3(0, .16, 0), .62)
+		"helm": k.lathe(Vector3.ZERO, [[.3, 0], [.33, .1], [.33, .36], [.26, .56], [.1, .66], [0, .67]], Kit.col("b9c4d0", .92), 14); k.box(Vector3(0, .34, .26), Vector3(.4, .07, .16), Kit.col(City.INK, .5), .03); k.ball(Vector3(0, .82, -.1), Vector3(.09, .2, .24), Kit.col(City.RED, .3), 8)
+		"vase": k.lathe(Vector3.ZERO, [[.16, 0], [.18, .04], [.3, .3], [.28, .46], [.12, .62], [.12, .7], [.2, .78], [.15, .77], [0, .6]], Kit.col("3f77c4", .9), 14); k.lathe(Vector3.ZERO, [[.29, .24], [.315, .3], [.3, .42], [.27, .46]], Kit.col(City.CREAM, .9), 14)
+		"bild": k.box(Vector3(0, .42, 0), Vector3(1.0, .8, .1), Kit.col(City.MUST, .85), .05, 2, Basis(Vector3.RIGHT, -.15)); k.box(Vector3(0, .42, .04), Vector3(.8, .6, .07), Kit.col(City.SKY, .3), .02, 1, Basis(Vector3.RIGHT, -.15)); k.ball(Vector3(.06, .4, .09), Vector3(.17, .2, .03), Kit.col(City.PINK, .3), 10); k.ball(Vector3(.2, .38, .11), Vector3(.12, .07, .03), Kit.col(City.RED, .3), 8)
+		"krone":
+			k.lathe(Vector3.ZERO, [[.28, .02], [.3, .05], [.33, .26], [.28, .25], [.25, .04]], Kit.col("ffc53a", .95), 16)
+			for i in 6: k.lathe(Basis(Vector3.UP, i * TAU / 6) * Vector3(.3, .24, 0), [[.09, 0], [.0, .22]], Kit.col("ffc53a", .95), 6); k.ball(Basis(Vector3.UP, i * TAU / 6) * Vector3(.3, .48, 0), Vector3.ONE * .055, Kit.col([City.RED, City.TEAL][i % 2], .95), 7)
+		"kerze":
+			var gd := Kit.col("ffc53a", .95); k.lathe(Vector3.ZERO, [[.22, 0], [.2, .06], [.05, .12], [.05, .5]], gd, 12); k.box(Vector3(0, .5, 0), Vector3(.62, .07, .07), gd, .03, 1)
+			for x: float in [-.28, 0, .28]: k.cyl(Vector3(x, .52, 0), .055, .26, Kit.col(City.CREAM, .4), 8); k.ball(Vector3(x, .84, 0), Vector3(.04, .08, .04), Kit.col("ffd98a", 1.0), 7)
+		"kette":
+			k.lathe(Vector3.ZERO, [[.2, 0], [.24, .1], [.16, .36], [.1, .5], [.12, .6], [0, .64]], Kit.col(City.PLUM, .3), 12); for i in 12: var w := TAU * i / 12; k.ball(Vector3(cos(w) * .19, .36 - sin(w) * .06, sin(w) * .19), Vector3.ONE * .05, Kit.col("fff6e4", .98), 7)
+			k.ball(Vector3(0, .26, .23), Vector3(.09, .11, .06), Kit.col("4aa3ff", .98), 8)
+		"klo":
+			var gd := Kit.col("ffc53a", .95); k.lathe(Vector3(0, 0, .05), [[.2, 0], [.18, .2], [.3, .4], [.32, .46], [.24, .46], [.2, .36], [0, .3]], gd, 14); k.box(Vector3(0, .62, -.26), Vector3(.6, .5, .22), gd, .07, 2); k.lathe(Vector3(0, .47, .05), [[.2, 0], [.33, 0], [.33, .05], [.2, .05], [.2, 0]], Kit.col(City.CREAM, .7), 14); k.ball(Vector3(0, .9, -.26), Vector3.ONE * .06, Kit.col(City.RED, .8), 7)
+		"keks": k.lathe(Vector3(0, .06, 0), [[0, 0], [.32, 0], [.38, .05], [.38, .12], [.3, .19], [0, .22]], Kit.col("ffc53a", .95), 12); for i in 6: k.ball(Vector3(cos(i * 2.4) * .06 * (i + .5), .25 - i * .008, sin(i * 2.4) * .06 * (i + .5)), Vector3(.05, .035, .05), Kit.col("b7743f", .5), 6)
+		"rezept": k.box(Vector3(0, .1, 0), Vector3(.56, .16, .72), Kit.col(City.RED, .5), .04, 1); k.box(Vector3(.02, .1, 0), Vector3(.54, .11, .66), Kit.col(City.CREAM, .2), .02); k.box(Vector3(0, .185, 0), Vector3(.56, .03, .72), Kit.col(City.RED, .5), .01); k.lathe(Vector3(0, .2, 0), [[0, 0], [.17, 0], [.17, .04], [0, .06]], Kit.col("ffc53a", .9), 12)
 	return k.node()
 
 func _people() -> void:
-	var a := Guard.new(); a.g = self; a.position = Vector3(17, 0, 13.9); a.route = [Vector3(17, 0, 13.9), Vector3(21.5, 0, 14), Vector3(21.5, 0, 8.3), Vector3(21.5, 0, 14), Vector3(27, 0, 15.6), Vector3(22, 0, 16.6)]; add_child(a); guards.append(a)
-	var b := Guard.new(); b.g = self; b.position = Vector3(24, 0, 20.2); b.route = [Vector3(16, 0, 20.2), Vector3(31.8, 0, 20.2), Vector3(31.8, 0, 7.6), Vector3(31.8, 0, 20.2)]; add_child(b); guards.append(b)
+	for w: Array in city.runden:
+		var a := Guard.new(); a.g = self; a.position = w[0]; for q: Vector3 in w: a.route.append(q)
+		add_child(a); guards.append(a)
+	for w: Array in city.hunde: var h := Hund.new(); h.g = self; h.position = w[0]; h.hut = w[1]; h.route = w[2]; h.nr = dogs.size(); add_child(h); dogs.append(h)
 	var looks := [{"coat": "dc4a3a", "hat": "hut", "hatc": "f4e6cb", "skin": "a8694a", "nosec": "9a5038"}, {"coat": "9fd8bd", "hat": "dutt", "hair": "b8503c"}, {"coat": "8cc7e0", "hat": "haar", "hair": "e8c26a", "tie": "dc4a3a", "fat": 1.15}, {"coat": "f2a59b", "hat": "hut", "hatc": "5b3a63", "skin": "d99a72", "nose": 1.5}, {"coat": "5b3a63", "hat": "haar", "hair": "2a2a2a", "skin": "8a563c", "nosec": "7a4630", "scarf": "f0aa28"}]
 	for i in 5:
 		var f := Figure.make(looks[i]); var n := Vector3(4 + i * 8.5, 0, 27.9 if i % 2 else 19.6); f.position = n; add_child(f); walkers.append({"fig": f, "way": PackedVector3Array(), "wait": randf() * 3, "z": n.z, "scared": false})
 
 func _cars() -> void:
-	flee = Car.make("e8574a", "flucht"); flee.g = self; flee.position = CAR; add_child(flee); city.solid(7.2, 21.1, 10.8, 22.9, false)
+	flee = Car.make("e8574a", "flucht"); flee.g = self; flee.position = city.auto; add_child(flee); city.solid(city.auto.x - 1.8, 21.1, city.auto.x + 1.8, 22.9, false)
 	for i in 2: var c := Car.make(["f0aa28", "9fd8bd"][i]); c.g = self; c.dir = 1.0 if i else -1.0; c.position = Vector3(30 - i * 24, 0, 25.6 if i else 23.9); c.want = 4.2; add_child(c); cars.append(c)
 
 # ---------- Eingabe ----------
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
-		if state == "titel": start(); return
+		if state == "titel":
+			if e.physical_keycode >= KEY_1 and e.physical_keycode < KEY_1 + ORTE.size(): wechsel(e.physical_keycode - KEY_1)
+			elif e.physical_keycode in [KEY_ENTER, KEY_SPACE]: start()
+			return
 		match e.physical_keycode:
-			KEY_1: arm("dyn")
-			KEY_2: arm("wand")
-			KEY_3: arm("ente")
+			KEY_1, KEY_2, KEY_3, KEY_4: var i: int = e.physical_keycode - KEY_1; if i < tools.size(): arm(tools.keys()[i])
 			KEY_ESCAPE: armed = ""
 			KEY_M: Sfx.toggle()
 			KEY_E, KEY_SPACE: var h := nearest_job(); if h.size(): take(h)
@@ -192,6 +218,7 @@ func arm(n: String) -> void:
 	if armed == "": return
 	if n != "wand":
 		var k := Kit.new(); if n == "dyn": _dyn_mesh(k)
+		elif n == "wurst": _wurst_mesh(k)
 		else: _duck_mesh(k)
 		ghost.mesh = k.mesh()
 
@@ -216,10 +243,11 @@ func _empty(f: Dictionary) -> bool:
 func jobs() -> Array[Dictionary]:
 	var o: Array[Dictionary] = []; if state != "spiel": return o
 	var p := me.position
-	if not flags.has("tuer") and near(DOOR, 11): o.append({"id": "tuer", "at": DOOR + Vector3(0, 1.4, 0), "stand": Vector3(21.25, 0, 5.4 if p.z < 6.3 else 7.1), "far": .7, "time": 2.2, "label": "Schloss knacken", "icon": "dietrich"})
-	if not flags.has("tresor") and near(SAFE, 9): o.append({"id": "tresor", "at": SAFE + Vector3(0, 1.4, 0), "stand": Vector3(22.8, 0, 9), "far": .6, "time": 4.5, "label": "Tresor öffnen", "icon": "tresor"})
-	if not cam_off and near(BOX, 9): o.append({"id": "schalter", "at": BOX + Vector3(0, 1.8, 0), "stand": Vector3(15.3, 0, 10.4), "far": .6, "time": 1.0, "label": "Kamera ausschalten", "icon": "blitz"})
-	if trunk > 0 and bag.is_empty() and near(CAR, 9): o.append({"id": "auto", "at": CAR + Vector3(0, 2.2, 0), "stand": CAR + Vector3(0, 0, -1.6), "far": 1.6, "time": .3, "label": "Abhauen!", "icon": "auto"})
+	for d in city.dinge:
+		if flags.has(d.id) or not near(d.at, d.r) or (d.has("wenn") and not (d.wenn as Callable).call()): continue
+		var st: Vector3 = d.stand; if d.has("stand2") and p.distance_to(d.stand2) < p.distance_to(st): st = d.stand2
+		o.append({"id": d.id, "at": d.at, "stand": st, "far": d.far, "time": d.time, "label": d.label, "icon": d.icon, "ding": d})
+	if trunk > 0 and bag.is_empty() and near(city.auto, 9): o.append({"id": "auto", "at": city.auto + Vector3(0, 2.2, 0), "stand": city.auto + Vector3(0, 0, -1.6), "far": 1.6, "time": .3, "label": "Abhauen!", "icon": "auto"})
 	for g in guards:
 		if g.awake() and g.state != "jagd" and near(g.position, 3.4) and absf(angle_difference(g.look, atan2(p.x - g.position.x, p.z - g.position.z))) > 1.5: o.append({"id": "sack", "who": g, "at": g.position + Vector3(0, 2.1, 0), "stand": g.position, "far": .8, "time": 0.0, "label": "Sack überziehen", "icon": "sack"})
 	return o
@@ -231,12 +259,10 @@ func nearest_job() -> Dictionary:
 func take(j: Dictionary) -> void: job = j; work = 0; Sfx.play("klick"); _walk_to(j.stand)
 
 func _finish(j: Dictionary) -> void:
+	if j.has("ding"):
+		if not j.ding.get("immer", false): flags[j.id] = true
+		(j.ding.tat as Callable).call(); return
 	match str(j.id):
-		"tuer":
-			flags.tuer = true; city.fill(Vector2(20.5, 6), Vector2(22, 6.5), 0, 0); Sfx.play("auf"); create_tween().tween_property(back_door, "rotation:y", 1.9, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); puff(DOOR, 3)
-		"tresor":
-			flags.tresor = true; city.fill(Vector2(23.5, 8), Vector2(24, 10), 0, 0); Sfx.play("auf", 3, .8); create_tween().tween_property(vault_door, "rotation:y", -1.75, .9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); hud.say("Offen! Alles, was glänzt, gehört dir.")
-		"schalter": cam_off = true; Sfx.play("plopp"); hud.say("Kamera ist blind.")
 		"auto": _drive()
 		"sack": (j.who as Guard).stun(14, true); Sfx.play("plopp", 0, .7); puff(j.who.position + Vector3(0, 1.2, 0), 4); hud.say("Der sieht erst mal nichts.")
 		"setzen": _place(j)
@@ -250,6 +276,8 @@ func _place(j: Dictionary) -> void:
 		for g in guards: if g.way.size(): g._go(g.goal)
 	elif n == "dyn":
 		var k := Kit.new(); _dyn_mesh(k); var nd := k.node(); nd.position = j.stand; nd.material_override = Kit.material().duplicate(); add_child(nd); ducks.append({"dyn": true, "node": nd, "t": 2.6}); Sfx.play("klick"); hud.say("Weg da!")
+	elif n == "wurst":
+		var k := Kit.new(); _wurst_mesh(k); var nd := k.node(); nd.position = j.stand; nd.rotation.y = randf() * TAU; add_child(nd); ducks.append({"dyn": false, "wurst": true, "node": nd, "t": 14.0}); Sfx.play("plopp", 0, 1.3); hud.ring(j.stand)
 	else:
 		var k := Kit.new(); _duck_mesh(k); var nd := k.node(); nd.position = j.stand; nd.rotation.y = randf() * TAU; add_child(nd); ducks.append({"dyn": false, "node": nd, "t": 8.0, "q": .2})
 	tools[n] -= 1
@@ -262,13 +290,16 @@ func _wall_mesh(k: Kit, f: Dictionary) -> void:
 func _dyn_mesh(k: Kit) -> void:
 	for a: Vector2 in [Vector2(-.12, 0), Vector2(.12, 0), Vector2(0, .2)]: k.cyl(Vector3(a.x, .12 + a.y, -.35), .12, .7, Kit.col(City.RED, .6), 12, Basis(Vector3.RIGHT, PI / 2))
 	k.box(Vector3(0, .2, 0), Vector3(.52, .5, .12), Kit.col(City.INK, .5), .08, 1); k.box(Vector3(0, .5, 0), Vector3(.3, .16, .26), Kit.col(City.MUST, .8), .05); k.lathe(Vector3(0, .55, 0), [[.02, 0], [.02, .22]], Kit.col(City.CREAM), 6); k.ball(Vector3(0, .8, 0), Vector3.ONE * .06, Kit.col("ffdf7a", .9), 8)
+func _wurst_mesh(k: Kit) -> void:
+	for i in 7: var a := (i - 3) * .3; k.ball(Vector3(sin(a) * .62, .16, cos(a) * .5 - .45), Vector3(.17, .14, .14), Kit.col("c8553d" if i % 3 else "d9694c", .8), 9)
+	for s: float in [-1, 1]: k.ball(Vector3(s * .56, .17, -.17), Vector3(.05, .05, .05), Kit.col("f2c9a0", .5), 6)
 func _duck_mesh(k: Kit) -> void:
 	var y := Kit.col("ffcf3f", .7); k.ball(Vector3(0, .3, 0), Vector3(.25, .23, .34), y, 14); k.ball(Vector3(0, .62, .16), Vector3(.18, .18, .18), y, 14); k.box(Vector3(0, .58, .38), Vector3(.18, .06, .18), Kit.col("f07a28", .6), .03, 2); k.ball(Vector3(0, .42, -.34), Vector3(.1, .1, .14), y, 8, Basis(Vector3.RIGHT, .6))
 	for s: float in [-1, 1]: k.ball(Vector3(s * .1, .68, .3), Vector3.ONE * .035, Kit.col(City.INK, .9), 7); k.ball(Vector3(s * .25, .32, -.03), Vector3(.05, .13, .2), Kit.col("f2b92a", .6), 8); k.ball(Vector3(s * .12, .05, .08), Vector3(.09, .05, .14), Kit.col("f07a28", .6), 8)
 	k.lathe(Vector3(0, .5, -.1), [[.03, 0], [.03, .2]], Kit.col("a9b6c4", .9), 6); k.box(Vector3(0, .76, -.1), Vector3(.32, .16, .05), Kit.col("a9b6c4", .9), .06, 2)
 
 # ---------- Ablauf ----------
-func shady() -> bool: return alarm or bag.size() > 0 or (work > 0 and job.get("id", "") != "auto") or FORBID.has_point(Vector2(me.position.x, me.position.z)) or armed == "dyn" and false
+func shady() -> bool: return alarm or bag.size() > 0 or (work > 0 and job.get("id", "") != "auto") or city.verboten(me.position)
 func raise(_c: bool, _p: Vector3) -> void:
 	last_seen = me.position; seen = .6
 	if alarm: return
@@ -280,16 +311,16 @@ func grab(dt: float) -> void: _grab = true; caught += dt * .42; fig.dizzy = fals
 func boom(p: Vector3) -> void:
 	Sfx.play("bumm", 5); shake = 1.2; puff(p, 14, 1.6)
 	for e in city.blast(p, 2.0): _debris(e, p)
-	if DOOR.distance_to(p) < 2.2 and not flags.has("tuer"): flags.tuer = true; back_door.visible = false; city.fill(Vector2(20.5, 6), Vector2(22, 6.5), 0, 0)
-	if Vector3(24, 0, 9).distance_to(p) < 2.2 and not flags.has("tresor"): flags.tresor = true; vault_door.visible = false; city.fill(Vector2(23.5, 8), Vector2(24, 10), 0, 0)
-	if lens.position.distance_to(p) < 3: cam_off = true; lens.visible = false
-	for g in guards: if g.position.distance_to(p) < 3.2: g.stun(8)
+	for id: String in city.tore: var q: Dictionary = city.tore[id]; if not flags.has(id) and Vector2(clampf(p.x, q.a.x, q.b.x), clampf(p.z, q.a.y, q.b.y)).distance_to(Vector2(p.x, p.z)) < 1.9: city.oeffne(id, true); _debris({"a": q.a, "b": q.b, "h": 2.2, "wall": City.PLUM}, p)
+	for n in lenses: if n.position.distance_to(p) < 3: n.visible = false
+	for h in dogs: if h.position.distance_to(p) < 6: h.angst()
+	for g in guards: if g.position.distance_to(p) < 3.2: g.stun(maxf(8, g.dizzy))
 	if near(p, 2.8): knocked = 1.3; way.clear(); job = {}; _drop()
 	raise(false, p); last_seen = p
 	for g in guards: if g.awake(): g.hear(p); g.state = "jagd"; g._go(p)
 
 func _drop() -> void:
-	for i in bag: var l := loot[i]; l.node.reparent(self); l.node.position = Vector3(me.position.x + randf_range(-1, 1), 0, me.position.z + randf_range(-1, 1)); l.node.scale = Vector3.ONE; l.at = l.node.position; l.erase("mine"); l.cool = 1.5
+	for i in bag: var l := loot[i]; l.node.reparent(self); l.node.position = Vector3(me.position.x + randf_range(-1, 1), 0, me.position.z + randf_range(-1, 1)); l.node.scale = Vector3.ONE; l.at = l.node.position; l.erase("mine"); l.cool = 1.5; l["frei"] = true; l["lose"] = true
 	bag.clear()
 
 func shatter(e: Dictionary, from: Vector3) -> void: city.remove(e); _debris(e, from); Sfx.play("wand", 4, .8)
@@ -303,6 +334,11 @@ func puff(p: Vector3, n: int, s := 1.0) -> void:
 		var k := Kit.new(); k.ball(Vector3.ZERO, Vector3.ONE * randf_range(.18, .42) * s, Kit.col("fff4de" if i % 3 else "f3d9b0", .05), 8); var nd := k.node(false); nd.position = p + Vector3(randf_range(-.6, .6), randf_range(.1, .7), randf_range(-.6, .6)) * s; add_child(nd)
 		var tw := create_tween().set_parallel(); tw.tween_property(nd, "position", nd.position + Vector3(randf_range(-1, 1), randf_range(.6, 1.8), randf_range(-1, 1)) * s, .8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC); tw.tween_property(nd, "scale", Vector3.ONE * .01, .8).set_ease(Tween.EASE_IN); tw.chain().tween_callback(nd.queue_free)
 
+## Gewicht auf dem Rücken. Schweres zählt mehrfach
+func last() -> int:
+	var s := 0
+	for i in bag: s += int(loot[i].kg)
+	return s
 func carried() -> int:
 	var s := 0
 	for i in bag: s += int(loot[i].worth)
@@ -317,7 +353,7 @@ func _process(dt: float) -> void:
 
 func _play(dt: float) -> void:
 	clock += dt; var sp := 0.0; knocked = maxf(0, knocked - dt); fig.dizzy = knocked > 0
-	var v := Input.get_vector("links", "rechts", "hoch", "runter"); var top := 3.9 * maxf(.62, 1 - bag.size() * .06)
+	var v := Input.get_vector("links", "rechts", "hoch", "runter"); var top := 3.9 * maxf(.62, 1 - last() * .06)
 	if finger >= 0 and armed == "":
 		hold += dt
 		if hold > .12: hold = .02; _steer()
@@ -335,6 +371,9 @@ func _play(dt: float) -> void:
 			sp = top; var q := me.position + d / l * minf(l, sp * dt)
 			if city.blocked(q) and not city.blocked(me.position): _walk_to(way[-1])
 			else: me.position = q; fig.face = atan2(d.x, d.z)
+	# Fließbänder schieben mit
+	var sb := city.schub(me.position) * dt
+	if sb != Vector3.ZERO: var q := me.position + sb; if not city.blocked(q + sb.normalized() * .24): me.position = q
 	# Aufgabe erledigen, sobald wir nah genug sind
 	if job.size() and knocked <= 0:
 		if job.id == "sack":
@@ -354,34 +393,36 @@ func _play(dt: float) -> void:
 	# Beute einsammeln
 	for i in loot.size():
 		var l := loot[i]; l.cool = maxf(0, l.get("cool", 0.0) - dt)
-		if l.has("mine") or l.cool > 0 or not near(l.at, .95): continue
-		if bag.size() >= CAP: hud.full = 1.0; continue
+		if l.has("mine") or l.cool > 0 or not near(l.at, 1.3 if l.kind == "keks" else .95): continue
+		if last() + int(l.kg) > CAP: hud.full = 1.0; continue
 		if not city.clear(me.position, l.at): continue
-		l.mine = true; bag.append(i); Sfx.play("beute", 0, 1 + bag.size() * .05); var n: Node3D = l.node; n.reparent(fig.pack); var h := .0 + (bag.size() - 1) * .42; var tw := create_tween().set_parallel(); tw.tween_property(n, "position", Vector3(0, h, 0), .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_property(n, "scale", Vector3.ONE * .82, .28); tw.tween_property(n, "rotation", Vector3(0, PI, 0), .28)
+		l.mine = true; bag.append(i); Sfx.play("beute", 0, 1 + bag.size() * .05); var n: Node3D = l.node; n.reparent(fig.pack); var h := .0 + (last() - int(l.kg)) * .42; var tw := create_tween().set_parallel(); tw.tween_property(n, "position", Vector3(0, h, 0), .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_property(n, "scale", Vector3.ONE * .82, .28); tw.tween_property(n, "rotation", Vector3(0, PI, 0), .28)
 	# Ins Auto werfen
-	if bag.size() and near(CAR, 2.7):
+	if bag.size() and near(city.auto, 2.7):
 		flags.wurf = float(flags.get("wurf", 0.0)) - dt
 		if flags.wurf <= 0:
 			flags.wurf = .16; var l := loot[bag.pop_back()]; trunk += int(l.worth); var n: Node3D = l.node; n.reparent(self); Sfx.play("plopp", 0, 1.1)
-			var tw := create_tween(); var a := n.position; tw.tween_method(func(k: float) -> void: n.position = a.lerp(CAR + Vector3(-1.1, .9, 0), k) + Vector3(0, sin(k * PI) * 1.6, 0); n.scale = Vector3.ONE * (1 - k * .6), 0.0, 1.0, .35); tw.tween_callback(func() -> void: n.queue_free(); flee.hull.position.y = -.08)
+			var tw := create_tween(); var a := n.position; tw.tween_method(func(k: float) -> void: n.position = a.lerp(city.auto + Vector3(-1.1, .9, 0), k) + Vector3(0, sin(k * PI) * 1.6, 0); n.scale = Vector3.ONE * (1 - k * .6), 0.0, 1.0, .35); tw.tween_callback(func() -> void: n.queue_free(); flee.hull.position.y = -.08)
 			if bag.is_empty(): hud.say("Noch eine Runde? Oder abhauen!" if left() else "Leer geräumt! Nichts wie weg.")
-	city.want_open = Rect2(14, 6, 16, 12).grow(2.6 if not city.want_open else 5.5).has_point(Vector2(me.position.x, me.position.z))
+	city.want_open = city.haus.grow(2.6 if not city.want_open else 5.5).has_point(Vector2(me.position.x, me.position.z)); city.tick(dt)
+	if state != "spiel": return
 	if city.want_open and not flags.has("deckel"): flags.deckel = true
 	if city.open > 0 and not flags.has("dk"): flags.dk = true; Sfx.play("deckel", 2)
 	elif city.open == 0: flags.erase("dk")
-	# Kamera an der Wand
-	lens.look = .75 + sin(t * .7) * .75; lens.get_node("Kopf").rotation.y = lens.look
-	if cam_off: lens.cone.visible = false; lens.sus = 0
-	else:
-		lens._cone(); lens.cone.visible = city.open > .5
-		if lens.sees_player() and not alarm and shady():
-			lens.sus += dt * 1.1
-			if lens.sus >= 1: raise(false, me.position)
-		else: lens.sus = maxf(0, lens.sus - dt * .5)
+	# Kameras an der Wand
+	city.linse_aus = maxf(0, city.linse_aus - dt)
+	for n in lenses:
+		var e: Dictionary = n.get_meta("e"); n.look = e.look + sin(t * .7) * e.swing; n.get_node("Kopf").rotation.y = n.look
+		if city.linse_aus > 0 or not n.visible: n.cone.visible = false; n.sus = 0; continue
+		n._cone(); n.cone.visible = city.open > .5
+		if n.sees_player() and not alarm and shady():
+			n.sus += dt * 1.1
+			if n.sus >= 1: raise(false, me.position)
+		else: n.sus = maxf(0, n.sus - dt * .5)
 	# Alarm: Polizei kommt in Wellen
 	if alarm:
 		alarm_t += dt; Sfx.loop("glocke", alarm_t < 12, -20)
-		if alarm_t > [12.0, 34.0, 60.0, 90.0, 9999.0][mini(waves, 4)]: _police()
+		if alarm_t > (city.polizei[waves] if waves < 4 else 9999.0): _police()
 	Sfx.loop("sirene", police.size() > 0 and fmod(alarm_t, 22) < 11, -22)
 	if not _grab: caught = maxf(0, caught - dt * .6)
 	_grab = false
@@ -396,10 +437,11 @@ func _police() -> void:
 	waves += 1; var c := Car.make(City.CREAM, "polizei"); c.g = self; var right := waves % 2 == 1; c.dir = -1.0 if right else 1.0; c.position = Vector3(47 if right else -3, 0, 23.8 if right else 25.6); c.want = 11; c.speed = 11; add_child(c); police.append(c); c.set_meta("halt", 31.0 + waves if right else 15.0)
 
 func _drive() -> void:
-	state = "flucht"; me.visible = false; flee.want = 13; Sfx.play("motor", 4); flags.fahrt = 0.0; Sfx.play("beute"); puff(CAR + Vector3(-1.8, .3, 0), 6)
+	flags.rechtzeitig = city.rechtzeitig(); state = "flucht"; me.visible = false; flee.want = 13; Sfx.play("motor", 4); flags.fahrt = 0.0; Sfx.play("beute"); puff(city.auto + Vector3(-1.8, .3, 0), 6)
 
 func finish(won: bool) -> void:
-	state = "ende"; flags.sieg = won; Sfx.loop("glocke", false); Sfx.loop("sirene", false); Sfx.song(""); Sfx.play("sieg" if won else "pech"); hud.end_t = 0
+	state = "ende"; flags.sieg = won; if won: _save(stars().count(true))
+	Sfx.loop("glocke", false); Sfx.loop("sirene", false); Sfx.song(""); Sfx.play("sieg" if won else "pech"); hud.end_t = 0
 
 func _walkers(dt: float) -> void:
 	for w in walkers.duplicate():
@@ -420,6 +462,7 @@ func _traffic(dt: float) -> void:
 	for c in cars:
 		var stop := alarm and absf(c.position.x) > 100
 		var folk: Array[Vector3] = [me.position]; for g in guards: folk.append(g.position)
+		for h in dogs: folk.append(h.position)
 		for p in folk + police.map(func(x: Car) -> Vector3: return x.position) as Array:
 			var d: Vector3 = p - c.position; if d.x * c.dir > 0 and d.x * c.dir < 4.2 and absf(d.z) < 1.4: stop = true
 		c.want = 0.0 if stop else 4.2
@@ -440,6 +483,9 @@ func _traffic(dt: float) -> void:
 func _things(dt: float) -> void:
 	for d in ducks.duplicate():
 		var n: Node3D = d.node; d.t -= dt
+		if d.has("wurst"):
+			if d.t <= 0: ducks.erase(d); n.queue_free()
+			continue
 		if d.dyn:
 			n.scale = Vector3.ONE * (1 + .12 * maxf(0, sin(d.t * d.t * 6))); (n.material_override as ShaderMaterial).set_shader_parameter("glow", .8 if fmod(d.t, .4) < .15 else 0.0)
 			if int(d.t * 4) != int((d.t + dt) * 4): Sfx.play("klick", -4, 1.8)
@@ -461,18 +507,18 @@ func _things(dt: float) -> void:
 		if b.t <= 0: bits.erase(b); n.queue_free()
 	for l in loot:
 		if l.has("mine") or not is_instance_valid(l.node): continue
-		l.node.position.y = absf(sin(t * 2 + l.at.x)) * .08 if city.open > .5 else 0.0
+		l.node.position.y = absf(sin(t * 2 + l.at.x)) * .08 if city.open > .5 and not l.has("fest") else 0.0
 
 const YAW := .35
 const PITCH := .87
 func _camera(dt: float) -> void:
 	var a := get_viewport().get_visible_rect().size.aspect(); var goal := me.position + Vector3(0, .6, 0); var d := 33.0 * zoom * (1.12 if alarm else 1.0); var yaw := YAW; var pit := PITCH
 	if a < 1: d *= 1.35
-	if state == "titel": goal = Vector3(19.5 if a > 1 else 22.0, 0, 15); d = 58.0 if a > 1 else 88.0; yaw = .42 + sin(t * .15) * .16; pit = .78
+	if state == "titel": goal = city.mitte + Vector3(-1.5 if a > 1 else 0.0, 0, 5.5 if a > 1 else 7.0); d = 62.0 if a > 1 else 92.0; yaw = .42 + sin(t * .15) * .16; pit = .78
 	elif state == "ende": d *= 1.1
 	else:
 		# In der Bank den ganzen Raum zeigen
-		if city.want_open: goal = goal.lerp(Vector3(22, 0, 12), .28); d *= 1.08
+		if city.want_open: goal = goal.lerp(city.mitte, .28); d *= 1.08
 	if state in ["flucht", "ende"]: goal.x = clampf(goal.x, 8, 33)
 	view = view.lerp(goal, 1 - exp(-(4.5 if state != "titel" else 2.0) * dt)); dist = lerpf(dist, d, 1 - exp(-2.6 * dt)); shake = maxf(0, shake - dt * 1.6)
 	var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -pit); cam.basis = b; cam.position = view + b.z * dist + b * Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * .22

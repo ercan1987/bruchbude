@@ -21,7 +21,7 @@ var _lost := 0.0
 var _n := randi() % 2
 
 func _ready() -> void:
-	fig = Figure.make({"coat": "3f77c4", "belt": City.CREAM, "hat": "helm", "hatc": City.CREAM, "bart": "2a2a2a" if randf() < .5 else "b8703c", "nose": randf_range(.9, 1.4), "fat": randf_range(.9, 1.15)} if cop else {"coat": "6b4a7a", "belt": "2a2a35", "hat": "kappe", "hatc": City.PLUM, "bart": "6b4030", "fat": 1.18, "nose": 1.15})
+	fig = Figure.make({"coat": "3f77c4", "belt": City.CREAM, "hat": "helm", "hatc": City.CREAM, "bart": "2a2a2a" if randf() < .5 else "b8703c", "nose": randf_range(.9, 1.4), "fat": randf_range(.9, 1.15)} if cop else g.city.wache if g.city.wache.size() else {"coat": "6b4a7a", "belt": "2a2a35", "hat": "kappe", "hatc": City.PLUM, "bart": "6b4030", "fat": 1.18, "nose": 1.15})
 	add_child(fig); cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cone.top_level = true; cone.mesh = ArrayMesh.new()
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/kegel.gdshader"); cone.material_override = m; add_child(cone); look = rotation.y; rotation.y = 0; fig.rotation.y = look; fig.face = look
 	if route.size(): _go(route[0])
@@ -47,6 +47,7 @@ func sees_player() -> bool:
 func _process(dt: float) -> void:
 	if g.state != "spiel": fig.speed = 0; cone.visible = false; return
 	dt = minf(dt, .05); var sp := 0.0
+	var sb := g.city.schub(position) * dt; if sb != Vector3.ZERO and not g.city.blocked(position + sb + sb.normalized() * .24): position += sb
 	if dizzy > 0:
 		dizzy -= dt
 		if dizzy <= 0:

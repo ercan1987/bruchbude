@@ -1,6 +1,6 @@
 class_name City
 extends Node3D
-## Das Viertel auf seiner Bodenplatte. Kennt für jedes halbe Meter, ob man dort laufen und hindurchsehen kann
+## Grundlage für jeden Ort: Bodenplatte, Wege, Sichtlinien, Bauteile, aufklappendes Haus. Die Orte selbst liegen in scripts/orte
 const W := 88
 const H := 72
 const OZ := -4.0                  # Nordkante der Platte
@@ -27,6 +27,46 @@ var open := 0.0
 var want_open := false
 var signs: Array[Label3D] = []
 var boat: Node3D
+# ---------- Das legt jeder Ort selbst fest ----------
+var g: Game
+var haus := Rect2(14, 6, 16, 12)  # dieser Bereich klappt auf, sobald man nahe kommt
+var mitte := Vector3(22, 0, 12)   # Mitte des Dachs
+var wh := 3.0                     # Höhe der Außenwände
+var pfeil := Vector3(22, 6, 15)   # hierhin zeigt der erste Pfeil
+var start := Vector3(10.6, 0, 20.2)
+var auto := Vector3(9, 0, 22)
+var forbid: Array[Rect2] = []     # hier darf man nicht gesehen werden
+var werkzeug := {"dyn": 2, "wand": 3, "ente": 2}
+var runden: Array = []            # Wege der Wachen
+var wache := {}                   # Aussehen der Wachen, leer = üblich
+var beute: Array = []             # [Art, x, z, Wert]
+var linsen: Array[Dictionary] = []
+var linse_aus := 0.0              # so lange sind die Kameras blind
+var dinge: Array[Dictionary] = [] # alles, was man benutzen kann
+var tore := {}                    # Türen: Name -> {node, a, b, dreh}
+var hunde: Array = []             # [Platz, Hütte, Runde]
+var polizei := [12.0, 34.0, 60.0, 90.0] # Sekunden nach dem Alarm
+var auftakt := "Schleich zur Hintertür, hinter dem Café."
+var stern2 := "Alles mitgenommen"
+var stern3 := "Kein Alarm"
+var tipps: Array = ["Die Ente lockt Wachen weg."]
+var laub := ["4fa566", "3d8f57"]  # Farben der Bäume im Park
+var amb := Color.WHITE            # Lichtstimmung
+var sonne := Color("fff0d2")
+var himmel := Color("1c5f55")
+var eltern: Node3D                # Wände hängen hieran, sonst am Ort selbst
+var flach := false                # keine weichen Schatten eintragen (für Bewegliches)
+var kappe := {CREAM: TEAL}        # Farbe der Mauerkrone je Wandfarbe
+func _bau() -> void: pass
+func ziel() -> String: return "Hol die Beute"
+func hinweis() -> String: return ""
+func drittes() -> bool: return not g.alarm
+func rechtzeitig() -> bool: return true
+func tick(_dt: float) -> void: pass
+func schub(_p: Vector3) -> Vector3: return Vector3.ZERO
+func verboten(p: Vector3) -> bool:
+	for r in forbid: if r.has_point(Vector2(p.x, p.z)): return true
+	return false
 
 func cell(p: Vector3) -> Vector2i: return Vector2i(floori(p.x / C), floori((p.z - OZ) / C))
 func at(q: Vector2i) -> Vector3: return Vector3((q.x + .5) * C, 0, (q.y + .5) * C + OZ)
@@ -48,6 +88,7 @@ func bar(a: Vector2, b: Vector2) -> void:
 func solid(x0: float, z0: float, x1: float, z1: float, high := true) -> void:
 	fill(Vector2(x0, z0), Vector2(x1, z1), 1, 1 if high else 0); dark(x0, z0, x1, z1)
 func dark(x0: float, z0: float, x1: float, z1: float, l := 0.0) -> void:
+	if flach: return
 	shade.fill_rect(Rect2i(Vector2i(roundi(x0 * 4), roundi((z0 - OZ) * 4)), Vector2i(maxi(1, roundi((x1 - x0) * 4)), maxi(1, roundi((z1 - z0) * 4)))), Color(l, l, l))
 
 ## Freie Sicht zwischen zwei Punkten am Boden
@@ -91,7 +132,7 @@ func _ready() -> void:
 	walk.resize(W * H); sight.resize(W * H); shade.fill(Color.WHITE)
 	astar.region = Rect2i(0, 0, W, H); astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; astar.update()
 	hunt.region = astar.region; hunt.diagonal_mode = astar.diagonal_mode; hunt.update()
-	_plate(); _houses(); _street(); _bank()
+	_bau()
 	add_child(k.node()); _shade_tex()
 
 func _shade_tex() -> void:
@@ -99,9 +140,10 @@ func _shade_tex() -> void:
 	var s := shade.duplicate() as Image; s.resize(W, H, Image.INTERPOLATE_BILINEAR); s.resize(W / 2, H / 2, Image.INTERPOLATE_BILINEAR); s.resize(W * 2, H * 2, Image.INTERPOLATE_CUBIC)
 	var m := Kit.material(); m.set_shader_parameter("g_shade", ImageTexture.create_from_image(s)); m.set_shader_parameter("g_rect", Vector4(0, OZ, W * C, H * C))
 
-func _plate() -> void:
-	var stone := Kit.col("e3d3b5", .15); var w := W * C
-	k.box(Vector3(w / 2, -.62, 13), Vector3(w + .8, 1.2, 34.6), Kit.col("cdb48c", .2), .25, 3)
+## Bodenplatte mit Straße. Im Süden Meer oder Park
+func platte(sued := "meer", boden := "e3d3b5", rand := "cdb48c", gras := "8cc06e") -> void:
+	var stone := Kit.col(boden, .15); var w := W * C
+	k.box(Vector3(w / 2, -.62, 13), Vector3(w + .8, 1.2, 34.6), Kit.col(rand, .2), .25, 3)
 	k.box(Vector3(w / 2, -.05, 12.8), Vector3(w, .1, 33.6), stone, .04)
 	# Fahrbahn und Gehwegkanten
 	k.box(Vector3(w / 2, 0.0, 24), Vector3(w, .03, 6), Kit.col("5f6a7a", .25), .01)
@@ -111,15 +153,8 @@ func _plate() -> void:
 	# Platten auf dem Gehweg
 	for i in 22: k.box(Vector3(1 + i * 2, .004, 19.7), Vector3(1.9, .02, 2.0), Kit.col("ecdcbd" if i % 2 else "e6d3b0", .15), .02)
 	for i in 22: k.box(Vector3(1 + i * 2, .004, 28.4), Vector3(1.9, .02, 2.2), Kit.col("e6d3b0" if i % 2 else "ecdcbd", .15), .02)
-	# Hinterhof und Gassen
-	k.box(Vector3(22, .003, 3.4), Vector3(43, .02, 4.6), Kit.col("cfd0c4", .15), .02)
-	k.box(Vector3(32, .006, 12), Vector3(3.9, .02, 13), Kit.col("c9c3b6", .15), .02); k.box(Vector3(12.5, .006, 12), Vector3(2.9, .02, 13), Kit.col("c9c3b6", .15), .02)
-	# Meer und Kaimauer
-	k.box(Vector3(w / 2, .06, 29.75), Vector3(w, .22, .45), Kit.col("fff3dd", .3), .08, 2); solid(0, 29.5, w, 32, false)
-	var sea := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(w + .5, 6.2); sea.mesh = pm; sea.position = Vector3(w / 2, .0, 33); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/wasser.gdshader"); sea.material_override = sm; sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(sea)
-	var rim := Kit.new(); rim.box(Vector3(w / 2, -.68, 33.2), Vector3(w + .8, 1.3, 6.2), Kit.col("0f7f8c", .8), .2, 3); add_child(rim.node())
-	var bk := Kit.new(); bk.box(Vector3(0, .12, 0), Vector3(3.4, .7, 1.5), Kit.col(RED, .6), .34, 3, Basis.IDENTITY, Vector2(1.1, 1.2)).box(Vector3(0, .48, 0), Vector3(2.9, .1, 1.2), Kit.col(WOOD), .04).cyl(Vector3(.3, .4, 0), .06, 2.8, Kit.col(CREAM)).box(Vector3(-.55, 1.8, 0), Vector3(1.5, 2.0, .06), Kit.col(CREAM, .2), .03, 1, Basis(Vector3.UP, .25), Vector2(.12, 1))
-	boat = bk.node(); boat.position = Vector3(33, 0, 32.4); boat.rotation.y = .2; add_child(boat)
+	if sued == "meer": _meer(w)
+	else: _park(w, gras)
 	# Matte und Werkzeug drumherum: Die Stadt ist ein Bausatz auf dem Basteltisch
 	var mp := PlaneMesh.new(); mp.size = Vector2(170, 130); var mt := MeshInstance3D.new(); mt.mesh = mp; mt.position = Vector3(22, -1.24, 14); var mm := ShaderMaterial.new(); mm.shader = load("res://shaders/mat.gdshader"); mt.material_override = mm; mt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mt)
 	var t := Kit.new(); var r := Basis(Vector3.UP, .5) * Basis(Vector3.RIGHT, PI / 2)
@@ -130,6 +165,44 @@ func _plate() -> void:
 		t.box(Vector3(-10, -.95, 1.2 + i * 5.4), Vector3(6, .35, .35), g, .15, 2)
 		if i < 4: t.box(Vector3(-10, -.95, 3.9 + i * 5.4), Vector3(3.2, .3, 2.2), g, .12, 2).box(Vector3(-7.8, -.95, 3.9 + i * 5.4), Vector3(1.6, .2, .2), g, .08)
 	add_child(t.node())
+## Meer und Kaimauer
+func _meer(w: float) -> void:
+	k.box(Vector3(w / 2, .06, 29.75), Vector3(w, .22, .45), Kit.col("fff3dd", .3), .08, 2); solid(0, 29.5, w, 32, false)
+	var sea := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(w + .5, 6.2); sea.mesh = pm; sea.position = Vector3(w / 2, .0, 33); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/wasser.gdshader"); sea.material_override = sm; sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(sea)
+	var rim := Kit.new(); rim.box(Vector3(w / 2, -.68, 33.2), Vector3(w + .8, 1.3, 6.2), Kit.col("0f7f8c", .8), .2, 3); add_child(rim.node())
+	var bk := Kit.new(); bk.box(Vector3(0, .12, 0), Vector3(3.4, .7, 1.5), Kit.col(RED, .6), .34, 3, Basis.IDENTITY, Vector2(1.1, 1.2)).box(Vector3(0, .48, 0), Vector3(2.9, .1, 1.2), Kit.col(WOOD), .04).cyl(Vector3(.3, .4, 0), .06, 2.8, Kit.col(CREAM)).box(Vector3(-.55, 1.8, 0), Vector3(1.5, 2.0, .06), Kit.col(CREAM, .2), .03, 1, Basis(Vector3.UP, .25), Vector2(.12, 1))
+	boat = bk.node(); boat.position = Vector3(33, 0, 32.4); boat.rotation.y = .2; add_child(boat)
+func _park(w: float, gras: String) -> void:
+	k.box(Vector3(w / 2, -.62, 33.1), Vector3(w + .8, 1.2, 6.2), Kit.col("cdb48c", .2), .25, 3); k.box(Vector3(w / 2, -.03, 32.8), Vector3(w, .12, 6.6), Kit.col(gras, .1), .05)
+	solid(0, 29.5, w, 32, false); shade.fill_rect(Rect2i(0, int((29.5 - OZ) * 4), W * 2, 12), Color(.93, .93, .93))
+	for i in 9: baum(2.5 + i * 4.9, 31.6 + (i % 3) * .9, .85 + (i % 2) * .3, false, laub[0], laub[1])
+	for i in 14: k.ball(Vector3(1.2 + i * 3.2, .04, 30.6 + (i * 7 % 5) * .8), Vector3(.12, .1, .12), Kit.col([PINK, MUST, CREAM][i % 3], .3), 6)
+
+## Die Goldene Nase: mit Brille und Schnurrbart
+static func nase(q: Kit, p: Vector3, s: float) -> void:
+	var gd := Kit.col("ffc53a", .92); var ink := Kit.col(INK, .7); var hr := Kit.col("6e3b25", .3)
+	q.box(p + Vector3(0, .95, 0) * s, Vector3(.8, 1.2, .7) * s, gd, .22 * s, 3, Basis(Vector3.RIGHT, -.3), Vector2(.5, .4)); q.ball(p + Vector3(0, .62, .36) * s, Vector3(.5, .36, .42) * s, gd, 16)
+	for x: float in [-1, 1]:
+		q.ball(p + Vector3(x * .4, .54, .18) * s, Vector3(.26, .24, .3) * s, gd, 12); q.lathe(p + Vector3(x * .66, 1.35, .22) * s, [[.38 * s, -.05 * s], [.47 * s, -.05 * s], [.47 * s, .06 * s], [.38 * s, .06 * s], [.38 * s, -.05 * s]], ink, 18, Basis(Vector3.RIGHT, PI / 2 - .3)); q.lathe(p + Vector3(x * .66, 1.35, .2) * s, [[0, 0], [.4 * s, 0], [.4 * s, .02 * s], [0, .03 * s]], Kit.col("b9e2ee", .95), 16, Basis(Vector3.RIGHT, PI / 2 - .3))
+		q.ball(p + Vector3(x * .36, .26, .34) * s, Vector3(.42, .19, .2) * s, hr, 12, Basis(Vector3.BACK, -x * .2)); q.ball(p + Vector3(x * .78, .3, .28) * s, Vector3(.24, .11, .13) * s, hr, 10, Basis(Vector3.BACK, x * .55))
+	q.box(p + Vector3(0, 1.4, .24) * s, Vector3(.42, .1, .1) * s, ink, .03 * s, 1)
+
+## Kugelbaum
+func baum(x: float, z: float, s := 1.0, fest := true, a := "4fa566", b := "3d8f57") -> void:
+	var p := Vector3(x, 0, z); k.lathe(p, [[.2 * s, 0], [.13 * s, .3 * s], [.12 * s, 1.4 * s]], Kit.col("a87a48", .15), 8)
+	k.ball(p + Vector3(0, 1.9, 0) * s, Vector3(.95, .85, .95) * s, Kit.col(a, .15), 12); k.ball(p + Vector3(.45, 2.5, .1) * s, Vector3(.65, .6, .65) * s, Kit.col(b, .15), 10); k.ball(p + Vector3(-.4, 2.55, -.2) * s, Vector3(.6, .55, .6) * s, Kit.col(a, .15), 10)
+	if fest: solid(x - .3, z - .3, x + .3, z + .3, false)
+## Säulenbaum
+func zypresse(x: float, z: float, h := 3.0, c := "2f7d58") -> void:
+	k.lathe(Vector3(x, 0, z), [[.12, 0], [.12, .3], [.42, .4], [.5, .9], [.4, h * .6], [.18, h * .9], [0, h]], Kit.col(c, .15), 10); solid(x - .3, z - .3, x + .3, z + .3, false)
+## Hecke als Sichtschutz
+func hecke(x0: float, z0: float, x1: float, z1: float, h := 1.6, c := "3d8f57") -> void:
+	k.box(Vector3((x0 + x1) / 2, h / 2, (z0 + z1) / 2), Vector3(x1 - x0, h, z1 - z0), Kit.col(c, .1), .2, 2); var lx := x1 - x0 > z1 - z0; var n := maxi(1, roundi(maxf(x1 - x0, z1 - z0) / 1.1))
+	for i in n: var t := (i + .5) / n; k.ball(Vector3(lerpf(x0, x1, t) if lx else (x0 + x1) / 2, h, (z0 + z1) / 2 if lx else lerpf(z0, z1, t)), Vector3(.62 if lx else (x1 - x0) * .52, .2, (z1 - z0) * .52 if lx else .62), Kit.col("4fa566" if i % 2 else c, .1), 8)
+	solid(x0, z0, x1, z1)
+## Heller Fleck am Boden unter einer Lampe
+func schein(x: float, z: float, r: float, c := Color(1, .75, .35, .55)) -> void:
+	var pm := PlaneMesh.new(); pm.size = Vector2(r, r) * 2; var m := MeshInstance3D.new(); m.mesh = pm; m.position = Vector3(x, .07, z); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/schein.gdshader"); sm.set_shader_parameter("col", c); m.material_override = sm; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 
 func sign_text(t: String, p: Vector3, s: float, col: Color, par: Node = null, rot := Vector3.ZERO) -> Label3D:
 	var l := Label3D.new(); l.text = t; l.font = load("res://assets/fonts/titel.woff2"); l.font_size = 96; l.outline_size = 0; l.pixel_size = s / 96.0; l.modulate = col; l.position = p; l.rotation = rot; l.shaded = false; l.double_sided = false
@@ -184,49 +257,11 @@ func bench(x: float, z: float, rot := 0.0) -> void:
 	for s: float in [-.65, .65]: k.box(p + b * Vector3(s, .24, -.03), Vector3(.1, .48, .5), Kit.col(TEAL, .5), .04, 1, b)
 	solid(x - .8, z - .3, x + .8, z + .3, false)
 
-func _houses() -> void:
-	# Häuserzeile hinten
-	house(.6, -3.4, 7.4, .8, 4.6, PINK, "c9563f"); house(8, -3.4, 13.4, .8, 3.6, SKY, CREAM, "flach"); house(14, -3.4, 20.5, .8, 4.2, "f5d58a", "b8503c"); house(21.2, -3.4, 25.6, .8, 5.0, MINT, TEAL, "kuppel"); house(26.2, -3.4, 33, .8, 4.0, "f0b48a", "a84b3b"); house(33.6, -3.4, 38.6, .8, 3.4, CREAM, TEAL, "flach"); house(39.2, -3.4, 43.6, .8, 4.8, "b9a2d0", "7a4a72")
-	for x: float in [2.2, 5.6, 9.4, 12, 15.8, 18.6, 22.4, 24.4, 27.8, 31.2, 35, 37.2, 40.4, 42.4]: window(x, 2.5, .84, .8, 1.1)
-	# Café an der Ecke
-	house(1, 8, 11, 18, 3.4, "f3c6a8", RED, "flach"); awning(1.6, 10.4, 2.7, 18, RED); k.box(Vector3(6, 1.1, 18.02), Vector3(8.2, 1.9, .16), Kit.col(CREAM), .08); k.box(Vector3(4.2, 1.15, 18.08), Vector3(4, 1.5, .12), Kit.col("35607a", .95), .06); k.box(Vector3(8.4, 1.05, 18.08), Vector3(1.3, 1.95, .14), Kit.col(TEAL, .5), .08)
-	k.box(Vector3(6, 4.1, 17.4), Vector3(4.6, 1.3, .3), Kit.col(RED, .5), .14, 2); sign_text("CAFÉ", Vector3(6, 4.08, 17.57), 1.0, Color(CREAM))
-	k.lathe(Vector3(2.4, 3.7, 14), [[.5, 0], [.75, .15], [.85, .9], [.88, .95], [.78, .95], [.7, .8], [0, .75]], Kit.col(CREAM, .6), 18); k.lathe(Vector3(3.3, 4.2, 14), [[.12, -.2], [.12, .2]], Kit.col(CREAM, .6), 8, Basis(Vector3.RIGHT, PI / 2))
-	for x: float in [2.6, 5.4]:
-		k.cyl(Vector3(x, 0, 19.6), .06, .7, Kit.col(INK, .5)); k.cyl(Vector3(x, .7, 19.6), .48, .07, Kit.col(CREAM, .5), 16); k.lathe(Vector3(x, 1.0, 19.6), [[.03, -.3], [.03, 1.1]], Kit.col(CREAM), 6); k.lathe(Vector3(x, 2.05, 19.6), [[.95, 0], [.9, .06], [.35, .42], [0, .5]], Kit.col(MINT if x < 4 else MUST, .3), 10); solid(x - .4, 19.2, x + .4, 20.0, false)
-	solid(0, 8, 1, 18); solid(43.4, 7, 44, 18)
-	# Hotel rechts
-	house(34, 7, 43.4, 18, 5.2, MINT, "e98a5b"); awning(35, 42.4, 2.7, 18, TEAL)
-	for x: float in [35.6, 38.7, 41.8]: window(x, 4.0, 18.04, 1.1, 1.3)
-	k.box(Vector3(38.7, 1.1, 18.04), Vector3(1.6, 2.1, .16), Kit.col(PLUM, .5), .1); window(36, 1.4, 18.04, 1.3, 1.2); window(41.4, 1.4, 18.04, 1.3, 1.2)
-	k.box(Vector3(38.7, 5.6, 18.3), Vector3(5, 1.0, .3), Kit.col(PLUM, .5), .14, 2); sign_text("HOTEL NIX", Vector3(38.7, 5.58, 18.47), .78, Color(MUST))
-
-func _street() -> void:
-	for x: float in [12.4, 33, 43]: palm(x, 28.7, 3.4 + fmod(x, .7), x)
-	palm(1.2, 28.7, 3.8, 1)
-	for x: float in [5, 24.8, 38]: lamp(x, 20.55)
-	for x: float in [8.5, 22, 36]: bench(x, 28.9, PI)
-	for x: float in [16.2, 18.6, 25.6, 28]: tub(x, 19.0, TEAL if x < 22 else RED)
-	# Hydrant, Eiswagen
-	k.lathe(Vector3(31, 0, 20.4), [[.2, 0], [.2, .08], [.14, .1], [.14, .55], [.19, .58], [.15, .75], [.05, .85], [0, .87]], Kit.col(RED, .6), 12); k.cyl(Vector3(30.8, .42, 20.4), .06, .4, Kit.col(MUST, .6), 8, Basis(Vector3.FORWARD, PI / 2)); solid(30.7, 20.1, 31.3, 20.7, false)
-	k.box(Vector3(28, .75, 28.7), Vector3(2.0, 1.0, 1.2), Kit.col(CREAM, .5), .25, 3); k.box(Vector3(28, .6, 28.7), Vector3(2.06, .3, 1.26), Kit.col(PINK, .5), .1, 2)
-	for x: float in [27.2, 28.8]: k.cyl(Vector3(x, .25, 29.35), .27, .12, Kit.col(INK, .4), 14, Basis(Vector3.RIGHT, PI / 2))
-	k.lathe(Vector3(28, 1.2, 28.7), [[.04, 0], [.04, 1.2]], Kit.col(CREAM), 6); k.lathe(Vector3(28, 2.35, 28.7), [[1.25, 0], [1.2, .07], [.4, .5], [0, .58]], Kit.col(PINK, .3), 10); solid(26.9, 28.0, 29.1, 29.4, false)
-	# Hinterhof: Tonnen, Kisten, Hecke
-	for i in 3: k.lathe(Vector3(16 + i * .95, 0, 2.0), [[.3, 0], [.36, .8], [.4, .82], [.4, .92], [.2, 1.0], [0, 1.02]], Kit.col([TEAL, MUST, PLUM][i], .5), 12); solid(15.6 + i * .95, 1.6, 16.4 + i * .95, 2.4, false)
-	for e: Array in [[27, 2.2, .9], [28, 2.3, .8], [27.5, 2.2, .7]]: k.box(Vector3(e[0], e[2] / 2 + (.88 if e[0] == 27.5 else 0.0), e[1]), Vector3.ONE * e[2], Kit.col(WOOD), .07, 1, Basis(Vector3.UP, e[0]))
-	solid(26.5, 1.7, 28.5, 2.8, false)
-	for i in 9: k.ball(Vector3(33.6 + i * 1.1, .55, 1.9), Vector3(.72, .68, .55), Kit.col("4fa566" if i % 2 else "3f9157", .15), 10)
-	solid(33, 1.4, 43.4, 2.4)
-	for z: float in [9.0, 12.4]: k.box(Vector3(33.5, .5, z), Vector3(.8, 1.0, 1.4), Kit.col(TEAL if z < 10 else MUST, .5), .12, 2); solid(33, z - .8, 34, z + .8, false)
-
-# ---------- Bank ----------
-const WH := 3.0
-const VAULT := Rect2(23.5, 6, 6.5, 5.5)
+# ---------- Bauteile ----------
 ## Wandstück, das man wegsprengen kann
 func panel(x0: float, z0: float, x1: float, z1: float, h: float, wall: String, sink := 0.0, deco := "") -> Dictionary:
 	var q := Kit.new(); var w := x1 - x0; var d := z1 - z0; var m := Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2); var alongx := w > d
-	q.box(Vector3(0, h / 2, 0), Vector3(w, h, d), Kit.col(wall, .22), .07, 2); q.box(Vector3(0, h - .06, 0), Vector3(w + (.0 if alongx else .14), .2, d + (.14 if alongx else .0)), Kit.col(TEAL if wall == CREAM else INK, .45), .06, 1)
+	q.box(Vector3(0, h / 2, 0), Vector3(w, h, d), Kit.col(wall, .22), .07, 2); q.box(Vector3(0, h - .06, 0), Vector3(w + (.0 if alongx else .14), .2, d + (.14 if alongx else .0)), Kit.col(kappe.get(wall, INK), .45), .06, 1)
 	if h > 2: q.box(Vector3(0, .25, 0), Vector3(w + (.0 if alongx else .12), .5, d + (.12 if alongx else .0)), Kit.col("e0bf8d", .2), .05)
 	var b := Basis.IDENTITY if alongx else Basis(Vector3.UP, PI / 2); var o := (d if alongx else w) / 2
 	if deco == "fenster":
@@ -237,7 +272,7 @@ func panel(x0: float, z0: float, x1: float, z1: float, h: float, wall: String, s
 	elif deco == "riss":
 		# Bröckelnde Stelle: hier lohnt sich Dynamit
 		for e: Array in [[-.5, 1.9, .7, .36], [.15, 1.6, .6, .34], [-.2, 1.25, .62, .34], [.42, 1.05, .5, .32], [-.45, .85, .5, .3], [.1, 2.2, .5, .3]]: q.box(b * Vector3(e[0], e[1], o + .02), Vector3(e[2], e[3], .08), Kit.col("c8694a", .15), .04, 1, b)
-	var nd := q.node(); nd.position = m; add_child(nd); solid(x0, z0, x1, z1)
+	var nd := q.node(); nd.position = m; (eltern if eltern else self as Node3D).add_child(nd); solid(x0, z0, x1, z1)
 	var p := {"node": nd, "a": Vector2(x0, z0), "b": Vector2(x1, z1), "sink": sink, "wall": wall, "h": h}
 	panels.append(p); return p
 
@@ -251,46 +286,30 @@ func row(x0: float, z0: float, x1: float, z1: float, parts: int, h: float, wall:
 func floor_tiles(x0: float, z0: float, x1: float, z1: float, s: float, a: String, b: String) -> void:
 	for i in roundi((x1 - x0) / s): for j in roundi((z1 - z0) / s): k.box(Vector3(x0 + (i + .5) * s, .012, z0 + (j + .5) * s), Vector3(s * .985, .03, s * .985), Kit.col(a if (i + j) % 2 else b, .6), .012)
 
-func _bank() -> void:
-	floor_tiles(14.5, 12, 29.5, 17.5, .5 * 2.2, "f6efe0", "8fcfc4"); floor_tiles(19.5, 6, 23.5, 12, 1, "d9b98b", "caa673"); floor_tiles(14.5, 6.5, 19.5, 11.5, 1, "8f5e7c", "7d4f6c"); floor_tiles(24, 6.5, 29.5, 11.5, 1.1, "6f7f92", "5f6e82")
-	# Außen: hinten und links bleiben hoch, vorne und rechts versinken beim Aufklappen
-	row(14, 6, 20.5, 6.5, 3, WH, CREAM); row(22, 6, 30, 6.5, 4, WH, CREAM)
-	row(14, 6.5, 14.5, 17.5, 5, WH, CREAM, 0, ["fenster", "", "fenster", "", "fenster"])
-	row(14, 17.5, 20.5, 18, 4, WH, CREAM, 1.95, ["saeule", "fenster", "saeule", "fenster"]); row(23.5, 17.5, 30, 18, 4, WH, CREAM, 1.95, ["fenster", "saeule", "fenster", "saeule"])
-	row(29.5, 6.5, 30, 17.5, 5, WH, CREAM, 1.95, ["", "riss", "", "fenster", "fenster"])
-	# Innen niedrig, damit man in jeden Raum schaut
-	row(14.5, 11.5, 20, 12, 3, 1.15, "e9c9a0"); row(22.5, 11.5, 29.5, 12, 4, 1.15, "8796a8"); row(19, 6.5, 19.5, 8.5, 1, 1.15, "e9c9a0"); row(19, 10, 19.5, 11.5, 1, 1.15, "e9c9a0")
-	row(23.5, 6.5, 24, 8, 1, 1.15, "8796a8"); row(23.5, 10, 24, 11.5, 1, 1.15, "8796a8")
-	# Einrichtung
-	for x: float in [18.5, 25.5]: k.lathe(Vector3(x, 0, 15), [[.4, 0], [.4, .15], [.3, .22], [.28, 1.0], [.36, 1.08], [.36, 1.2], [0, 1.2]], Kit.col(CREAM, .5), 16); solid(x - .3, 14.7, x + .3, 15.3)
-	k.box(Vector3(27.2, .5, 13.6), Vector3(4.0, 1.0, .8), Kit.col(WOOD, .4), .1, 2); k.box(Vector3(27.2, 1.03, 13.6), Vector3(4.2, .12, 1.0), Kit.col(TEAL, .7), .05, 2); solid(25, 13, 29.5, 14, false)
-	for i in 3: k.box(Vector3(26 + i * 1.3, 1.2, 13.6), Vector3(.5, .3, .34), Kit.col(INK, .6), .05); k.box(Vector3(26 + i * 1.3, 1.24, 13.78), Vector3(.36, .2, .04), Kit.col(MINT, .8), .01)
-	k.box(Vector3(22, .03, 15), Vector3(3.4, .05, 4.4), Kit.col(RED, .1), .02); k.box(Vector3(22, .045, 15), Vector3(2.9, .05, 3.9), Kit.col("e8705c", .1), .02)
-	bench(16.2, 13, 0); tub(15.2, 16.8, MUST); tub(28.8, 16.8, MUST)
-	k.box(Vector3(16.2, .45, 9.2), Vector3(1.7, .9, 1.0), Kit.col(WOOD, .4), .1, 2); k.box(Vector3(16.2, 1.02, 9.1), Vector3(.7, .4, .1), Kit.col(INK, .6), .04); solid(15.3, 8.7, 17.1, 9.7, false)
-	for i in 3: k.box(Vector3(15.2 + i * .85, .75, 6.9), Vector3(.8, 1.5, .6), Kit.col([MINT, SKY, PINK][i], .4), .06); solid(14.7, 6.5, 17.4, 7.3, false)
-	for z: float in [7.0, 10.9]:
-		for i in 5: k.box(Vector3(25 + i, .6, z - .15), Vector3(.94, 1.2, .5), Kit.col("a9b6c4", .7), .05); k.cyl(Vector3(25 + i, .7, z + .1), .09, .06, Kit.col(MUST, .8), 8, Basis(Vector3.RIGHT, PI / 2))
-	solid(24.5, 6.5, 29.5, 7.1, false); solid(24.5, 10.6, 29.5, 11.5, false)
-	_lid()
+## Etwas Verschlossenes eintragen. dreh = Winkel beim Öffnen, schiebe = Weg beim Öffnen
+func tor(id: String, nd: Node3D, a: Vector2, b: Vector2, dreh := 1.9, schiebe := Vector3.ZERO) -> void: tore[id] = {"node": nd, "a": a, "b": b, "dreh": dreh, "schiebe": schiebe}; fill(a, b, 1, 1)
+func oeffne(id: String, laut := false) -> void:
+	var t: Dictionary = tore[id]; g.flags[id] = true; fill(t.a, t.b, 0, 0); var c := Vector3((t.a.x + t.b.x) / 2, 0, (t.a.y + t.b.y) / 2)
+	if laut: t.node.visible = false; return
+	Sfx.play("auf"); g.puff(c, 3); var tw := create_tween(); tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if t.schiebe != Vector3.ZERO: tw.tween_property(t.node, "position", t.node.position + t.schiebe, .6)
+	else: tw.tween_property(t.node, "rotation:y", t.node.rotation.y + float(t.dreh), .5)
+## Fertige Tür mit Schloss, von beiden Seiten zu knacken
+func tuer(id: String, a: Vector2, b: Vector2, farbe: String, text := "Schloss knacken", zeit := 2.2, sturz := "", h := 2.5) -> void:
+	var lx := b.x - a.x > b.y - a.y; var l := b.x - a.x if lx else b.y - a.y; var c := Vector3((a.x + b.x) / 2, 0, (a.y + b.y) / 2); var bs := Basis.IDENTITY if lx else Basis(Vector3.UP, -PI / 2)
+	var q := Kit.new(); q.box(Vector3(l / 2, h / 2, 0), Vector3(l - .04, h, .22), Kit.col(farbe, .5), .08, 2); q.box(Vector3(l / 2, h * .68, 0), Vector3(l * .54, h * .28, .3), Kit.col("35607a", .9), .04)
+	for s: float in [-1, 1]: q.ball(Vector3(l - .25, h * .44, s * .16), Vector3.ONE * .09, Kit.col(MUST, .9), 10)
+	var nd := q.node(); nd.basis = bs; nd.position = Vector3(a.x, 0, c.z) if lx else Vector3(c.x, 0, a.y); add_child(nd); tor(id, nd, a, b)
+	if sturz != "": k.box(c + Vector3(0, h + .28, 0), Vector3(l + .1, .5, .5) if lx else Vector3(.5, .5, l + .1), Kit.col(sturz, .2), .07)
+	var o := Vector3(0, 0, .85) if lx else Vector3(.85, 0, 0)
+	dinge.append({"id": id, "at": c + Vector3(0, 1.4, 0), "stand": c - o, "stand2": c + o, "r": 11.0, "far": .7, "time": zeit, "label": text, "icon": "dietrich", "tat": oeffne.bind(id)})
 
-func _lid() -> void:
-	lid = Node3D.new(); add_child(lid); var q := Kit.new(); var m := Vector3(22, 0, 12)
-	q.box(Vector3(0, .14, 0), Vector3(16.8, .36, 12.8), Kit.col("fff6e4", .3), .14, 3); q.box(Vector3(0, .5, 0), Vector3(16.2, .5, 12.2), Kit.col(CREAM, .2), .14, 2); q.box(Vector3(0, .74, 0), Vector3(15.3, .1, 11.3), Kit.col("dfc9a4", .1), .04)
-	q.ball(Vector3(-3.6, .7, -1), Vector3(2.4, 1.7, 2.4), Kit.col("7cc4cf", .95), 20)
-	for i in 6: q.box(Vector3(-3.6, .7, -1) + Basis(Vector3.UP, i * PI / 6) * Vector3(0, .85, 0), Vector3(4.9, 1.8, .1), Kit.col(CREAM), .04, 1, Basis(Vector3.UP, i * PI / 6), Vector2(.35, 1))
-	q.box(Vector3(4.4, 1.1, -2.6), Vector3(2.0, .9, 1.4), Kit.col("a9b6c4", .5), .12, 2); q.cyl(Vector3(4.4, 1.5, -2.6), .45, .12, Kit.col(INK, .4), 14)
-	# Riesenmünze als Wahrzeichen
-	q.box(Vector3(0, 1.05, 5.5), Vector3(7.4, 1.1, .5), Kit.col(TEAL, .5), .2, 3); q.cyl(Vector3(0, 3.0, 5.25), 1.35, .5, Kit.col(MUST, .85), 28, Basis(Vector3.RIGHT, PI / 2), .12); q.cyl(Vector3(0, 3.0, 5.55), 1.05, .26, Kit.col("ffce57", .85), 28, Basis(Vector3.RIGHT, PI / 2), .05)
-	q.box(Vector3(0, .1, 6.7), Vector3(4.4, .3, 1.5), Kit.col(TEAL, .5), .12, 2)
-	var nd := q.node(); lid.add_child(nd); lid.position = m + Vector3(0, WH, 0)
-	sign_text("BANK AM KAI", Vector3(0, 1.02, 5.77), .92, Color(CREAM), lid); sign_text("€", Vector3(0, 2.95, 5.83), 1.9, Color("8a4a08"), lid)
 
 func _process(dt: float) -> void:
-	boat.position.y = sin(Time.get_ticks_msec() * .0011) * .06; boat.rotation.z = sin(Time.get_ticks_msec() * .0009) * .04
+	if boat: boat.position.y = sin(Time.get_ticks_msec() * .0011) * .06; boat.rotation.z = sin(Time.get_ticks_msec() * .0009) * .04
 	var o := move_toward(open, 1.0 if want_open else 0.0, dt / .9)
-	if o == open: return
-	open = o; var e := ease(o, -2.2); lid.visible = o < .97; lid.position = Vector3(22, WH, 12) + Vector3(-5 * e, 9 * e, -9 * e); lid.rotation = Vector3(-.9 * e, 0, .35 * e); lid.scale = Vector3.ONE * (1 - .55 * e)
+	if o == open or not lid: return
+	open = o; var e := ease(o, -2.2); lid.visible = o < .97; lid.position = mitte + Vector3(0, wh, 0) + Vector3(-5 * e, 9 * e, -9 * e); lid.rotation = Vector3(-.9 * e, 0, .35 * e); lid.scale = Vector3.ONE * (1 - .55 * e)
 	for p: Dictionary in panels: if p.sink > 0 and is_instance_valid(p.node): p.node.position.y = -p.sink * smoothstep(.15, .95, o)
 
 ## Alles Sprengbare im Umkreis. Liefert die Stücke, damit sie davonfliegen können
