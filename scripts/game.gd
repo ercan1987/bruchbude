@@ -94,7 +94,7 @@ func start() -> void: state = "spiel"; again = true; Sfx.play("deckel")
 
 func _fit() -> void:
 	if OS.has_feature("web"):
-		var j: Variant = JavaScriptBridge.eval("window.rohbau ? JSON.stringify(window.rohbau.info()) : ''", true)
+		var j: Variant = JavaScriptBridge.eval("window.bruchbude ? JSON.stringify(window.bruchbude.info()) : ''", true)
 		if j is String and j != "": var d: Variant = JSON.parse_string(j); if d is Dictionary: info = d
 	var w := get_window(); var px := Vector2(w.size); if px.x < 8 or px.y < 8: return
 	var css := px / float(info.get("dpr", 1.0)); var m := minf(css.x, css.y); var k := clampf(430.0 / m, .55, 1.4) if m < 620 else clampf(720.0 / m, .6, 1.2)
