@@ -302,11 +302,15 @@ func floor_tiles(x0: float, z0: float, x1: float, z1: float, s: float, a: String
 ## Etwas Verschlossenes eintragen. dreh = Winkel beim Öffnen, schiebe = Weg beim Öffnen
 func tor(id: String, nd: Node3D, a: Vector2, b: Vector2, dreh := 1.9, schiebe := Vector3.ZERO) -> void: tore[id] = {"node": nd, "a": a, "b": b, "dreh": dreh, "schiebe": schiebe}; fill(a, b, 1, 1)
 func oeffne(id: String, laut := false) -> void:
-	var t: Dictionary = tore[id]; g.flags[id] = true; fill(t.a, t.b, 0, 0); var c := Vector3((t.a.x + t.b.x) / 2, 0, (t.a.y + t.b.y) / 2)
+	var t: Dictionary = tore[id]; if not t.has("grund"): t.grund = t.node.rotation.y
+	g.flags[id] = true; fill(t.a, t.b, 0, 0); var c := Vector3((t.a.x + t.b.x) / 2, 0, (t.a.y + t.b.y) / 2)
 	if laut: t.node.visible = false; return
 	Sfx.play("auf"); g.puff(c, 3); var tw := create_tween(); tw.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if t.schiebe != Vector3.ZERO: tw.tween_property(t.node, "position", t.node.position + t.schiebe, .6)
-	else: tw.tween_property(t.node, "rotation:y", t.node.rotation.y + float(t.dreh), .5)
+	else: tw.tween_property(t.node, "rotation:y", float(t.grund) + float(t.dreh), .5)
+## Offene Tür wieder zusperren
+func schliesse(id: String) -> void:
+	var t: Dictionary = tore[id]; g.flags.erase(id); fill(t.a, t.b, 1, 1); t.node.visible = true; Sfx.play("deckel", 0, 1.3); var tw := create_tween(); tw.tween_property(t.node, "rotation:y", float(t.get("grund", 0.0)), .22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 ## Fertige Tür mit Schloss, von beiden Seiten zu knacken
 func tuer(id: String, a: Vector2, b: Vector2, farbe: String, text := "Schloss knacken", zeit := 2.2, sturz := "", h := 2.5) -> void:
 	var lx := b.x - a.x > b.y - a.y; var l := b.x - a.x if lx else b.y - a.y; var c := Vector3((a.x + b.x) / 2, 0, (a.y + b.y) / 2); var bs := Basis.IDENTITY if lx else Basis(Vector3.UP, -PI / 2)

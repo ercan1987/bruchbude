@@ -7,13 +7,15 @@ var end_t := 0.0
 var puls := 0.0                   # Schloss: 1 = Treffer, -1 = daneben
 var ziel_t := 0.0
 var _rings: Array = []
-const TOOLS := {"dyn": ["Dynamit", "Sprengt jede Mauer. Sehr laut!"], "wand": ["Wand", "Sperrt einen Weg ab und passt sich ein."], "ente": ["Quakente", "Lockt Wachen an."], "wurst": ["Wurst", "Lenkt Hunde ab."], "seife": ["Seife", "Wer drauftritt, rutscht aus. Du flitzt."], "feder": ["Feder", "Zeig, wo du landen willst."], "pflanze": ["Tarnung", ""], "magnet": ["Magnet", ""]}
+const TOOLS := {"dyn": ["Dynamit", "Sprengt jede Mauer. Sehr laut!"], "wand": ["Wand", "Sperrt einen Weg ab und passt sich ein."], "ente": ["Quakente", "Lockt Wachen an."], "wurst": ["Wurst", "Lenkt Hunde ab."], "seife": ["Seife", "Wer drauftritt, rutscht aus. Du flitzt."], "feder": ["Feder", "Zeig, wo du landen willst."], "pflanze": ["Tarnung", ""], "magnet": ["Magnet", ""], "pfeife": ["Pfeife", ""], "kleber": ["Kaugummi", "Wer drauftritt, klebt fest."], "donut": ["Donut", ""]}
 
 func ring(p: Vector3) -> void: _rings.append([p, 0.0])
 func _process(dt: float) -> void:
 	super(dt); full = maxf(0, full - dt); end_t += dt; puls = move_toward(puls, 0, dt * 3); ziel_t = maxf(0, ziel_t - dt)
 	for r: Array in _rings.duplicate(): r[1] += dt; if r[1] > 1: _rings.erase(r)
 
+func ziel_icon() -> String: return "krone" if g.plan.ziel.art == "haupt" else "pinguin" if g.plan.ziel.art == "tiere" else "sack"
+func trost() -> String: return "In der Socke war aber noch was versteckt:"
 func goal() -> String:
 	if g.last() >= g.cap: return "Rucksack voll! Ab zum Auto"
 	if g.bag.size(): return "Bring die Beute zum Auto"
@@ -69,6 +71,8 @@ func _world() -> void:
 	if g.tarn > 0: draw_arc(me + Vector2(0, -14), 15, -PI / 2, -PI / 2 + TAU * g.tarn / 12, 30, Color("63b877"), 6, true)
 	if g.armed == "feder": var a := on_screen(g.me.position + Vector3(0, .8, 0)); var z := on_screen(g.spot); var h := on_screen((g.me.position + g.spot) / 2 + Vector3(0, 5, 0)); for i in 12: var k := (i + .5) / 12; draw_circle(a.lerp(h, k).lerp(h.lerp(z, k), k), 4, MUST if g.spot_ok else RED, true, -1, true)
 	var nah: String = g.nearest_job().get("id", "")
+	_aufgaben(nah)
+func _aufgaben(nah: String) -> void:
 	for j in g.jobs():
 		var p := on_screen(j.at); var hot: bool = g.job.get("id", "") == j.id; var r := 25.0; var pul := 1 + sin(g.t * 5) * .05
 		if hot and g.knackt(): _schloss(p, j); continue
@@ -98,7 +102,7 @@ func _top(a: Rect2) -> void:
 	var s := goal(); var gg := 18; while gg > 12 and wide(body, s, gg) > a.size.x - (128 if a.size.x < 620 else 420): gg -= 1
 	var w := wide(body, s, gg) + 52; var p := a.position + Vector2(12, 12); box(Rect2(p + Vector2(0, 3), Vector2(w, 40)), Color(INK, .35), 20); box(Rect2(p, Vector2(w, 40)), CREAM, 20); draw_circle(p + Vector2(21, 20), 8, RED, true, -1, true); txt(body, p + Vector2(38, 26), s, gg, INK)
 	var narrow := a.size.x < 620; var bw0 := minf(236, a.size.x - 118) if narrow else 236.0; var q := Vector2(a.end.x - bw0 - 108, a.position.y + 12) if not narrow else a.position + Vector2(12, 58); var ew := bw0; _balken(Rect2(q, Vector2(bw0, 40)), g.punkte(), g.plan); var x := q.x + ew
-	var fs := g.fortschritt(); var da := g.ziel_da(); var fw := wide(bold, fs, 16) + 44; var fp := Vector2(p.x, p.y + 46) if not narrow else Vector2(p.x, q.y + 46); var gz := 1 + .12 * minf(1, ziel_t) * absf(sin(ziel_t * 9)); box(Rect2(fp, Vector2(fw * gz, 32)), Color("63d68a") if da else INK, 16); _icon("krone" if g.plan.ziel.art == "haupt" else "pinguin" if g.plan.ziel.art == "tiere" else "sack", fp + Vector2(19, 16), INK if da else MUST, .68); txt(bold, fp + Vector2(34, 22), fs, 16, INK if da else CREAM)
+	var fs := g.fortschritt(); var da := g.ziel_da(); var fw := wide(bold, fs, 16) + 44; var fp := Vector2(p.x, p.y + 46) if not narrow else Vector2(p.x, q.y + 46); var gz := 1 + .12 * minf(1, ziel_t) * absf(sin(ziel_t * 9)); box(Rect2(fp, Vector2(fw * gz, 32)), Color("63d68a") if da else INK, 16); _icon(ziel_icon(), fp + Vector2(19, 16), INK if da else MUST, .68); txt(bold, fp + Vector2(34, 22), fs, 16, INK if da else CREAM)
 	# Getragenes und Trickgeld
 	var cy := q.y + 47; var br := 0.0; if narrow: x = a.end.x - 12
 	for l: Array in [[g.carried(), "+ "], [g.trick, "Trick "]]: br += wide(body, str(l[1]) + euro(l[0]), 17) + 30 if l[0] else 0.0
@@ -138,7 +142,7 @@ func _tools(a: Rect2) -> void:
 func _end(a: Rect2) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(INK, .45 * minf(1, end_t * 2))); var k := 1 - pow(1 - minf(1, end_t * 1.6), 3); var w := minf(430, a.size.x - 24); var h := 290.0; var r := Rect2(a.get_center().x - w / 2, a.get_center().y - h / 2 + (1 - k) * 300, w, h)
 	box(Rect2(r.position + Vector2(0, 7), r.size), Color(INK, .5), 28); box(r, CREAM, 28); var o := r.position; txt(bold, o + Vector2(0, 54), str(g.flags.get("grund", "Erwischt!")), 34, RED, MITTE, w)
-	txt(body, o + Vector2(0, 88), "In der Socke war aber noch was versteckt:", 16, GRAU, MITTE, w); txt(bold, o + Vector2(0, 138), "+ " + euro(int(int(g.flags.socke) * minf(1, maxf(0, end_t - .4) / .8))), 40, TEAL, MITTE, w)
+	txt(body, o + Vector2(0, 88), trost(), 16, GRAU, MITTE, w); txt(bold, o + Vector2(0, 138), "+ " + euro(int(int(g.flags.socke) * minf(1, maxf(0, end_t - .4) / .8))), 40, TEAL, MITTE, w)
 	txt(body, o + Vector2(0, 178), "Tipp: " + str(g.city.tipps[int(g.clock) % g.city.tipps.size()]), 15, GRAU, MITTE, w); var bw := (w - 52) / 2
 	for i in 2: knopf(["nochmal", "heim"][i], Rect2(o.x + 20 + i * (bw + 12), o.y + h - 68, bw, 50), ["Noch mal", "Karte"][i], MUST if i == 0 else Color("e4dac4"), 18, end_t > .7)
 

@@ -3,6 +3,7 @@ extends Buehne
 ## Ein Bruch: rein, Beute holen, ab ins Auto. Was wo steht, legt der Ort fest (scripts/orte)
 const HERO := {"coat": "e9a21f", "mask": "2a2f3f", "hat": "muetze", "hatc": "1c8c86", "scarf": "1c8c86", "glove": "2a2f3f", "nose": 1.25}
 ## Name, Trick in einem Satz, Symbol, Kartenfarbe
+const LOOKS := [{"coat": "dc4a3a", "hat": "hut", "hatc": "f4e6cb", "skin": "a8694a", "nosec": "9a5038"}, {"coat": "9fd8bd", "hat": "dutt", "hair": "b8503c"}, {"coat": "8cc7e0", "hat": "haar", "hair": "e8c26a", "tie": "dc4a3a", "fat": 1.15}, {"coat": "f2a59b", "hat": "hut", "hatc": "5b3a63", "skin": "d99a72", "nose": 1.5}, {"coat": "5b3a63", "hat": "haar", "hair": "2a2a2a", "skin": "8a563c", "nosec": "7a4630", "scarf": "f0aa28"}]
 const ORTE := [["Bank am Kai", "Leise rein, Tresor leer", "tresor", "1c8c86"], ["Museum", "Weich den Lasern aus", "nase", "b0506e"], ["Villa Protz", "Hunde lieben Wurst", "hund", "3b4a86"], ["Keksfabrik", "Alles läuft vom Band", "keks", "b06a2c"], ["Goldzug", "Er hält nur kurz!", "zug", "c23f30"], ["Zoo Schnatter", "Pinguine kommen mit", "pinguin", "2f7d58"]]
 static func ort(i: int) -> City:
 	match i:
@@ -19,6 +20,7 @@ static var direkt := false        # Beim allerersten Laden geht es erst in die B
 ## Level starten: Bruch oder reine Flucht
 static func neu(n: int) -> Node:
 	level = n; plan = Levels.plan(n); direkt = true
+	if Kasse.linie > 0: return Dienst.start()
 	# Wer hier schon ein paarmal gescheitert ist, trifft auf müdere Wachen
 	var hilfe := clampi(int(Kasse.versuche.get(n, 0)) - 1, 0, 4); plan.tempo *= 1.0 - .06 * hilfe; plan.sicht *= 1.0 - .05 * hilfe; plan.zone += .05 * hilfe; if plan.zeit > 0: plan.zeit += 12 * hilfe
 	if plan.art == "flucht": var f := Fahrt.new(); f.d = {"plan": plan, "ort": plan.strecke, "drehs": plan.drehs, "beute": plan.total, "trick": 0, "alarm": true, "wellen": 0, "seife": 2 + Kasse.stufe("seife"), "leise": 0, "zeit": 0.0, "ziel": true}; return f
@@ -112,28 +114,36 @@ func _ready() -> void:
 	if Kasse.hat("garten"): tools["pflanze"] = 1 + Kasse.stufe("garten")
 	if Kasse.hat("magnet"): tools["magnet"] = Kasse.stufe("magnet")
 	if dr("knall"): tools["dyn"] = 9
-	for q: String in drehs:
-		match q:
-			"dunkel": city.amb = Color(city.amb.r * .36, city.amb.g * .40, city.amb.b * .66); city.sonne = city.sonne.darkened(.6); city.himmel = Color("0a1119"); city.linse_aus = 1e9
-			"eis": city.amb = Color(city.amb.r * .84, city.amb.g * .96, city.amb.b * 1.16); city.sonne = Color("dbeaff"); city.himmel = Color("3f6f86")
-			"mond": city.amb = Color(city.amb.r * .74, city.amb.g * .72, city.amb.b * 1.08); city.himmel = Color("141432")
+	_licht()
 	aufbau(hud, city.himmel, city.sonne, city.amb); hud.g = self; add_child(city)
 	fig = Figure.make(HERO); me.add_child(fig); me.position = city.start; fig.face = 2.4; fig.rotation.y = 2.4; add_child(me)
 	if dr("zwerg"): me.scale = Vector3.ONE * .62
 	if dr("mond"): fig.hops = .45
-	if dr("dunkel"): var l := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(9, 9); l.mesh = pm; l.position.y = .08; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/schein.gdshader"); sm.set_shader_parameter("col", Color(1, .85, .55, .5)); l.material_override = sm; l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; me.add_child(l)
+	if dr("dunkel"): _lampe()
 	_things_in(); _people(); _cars(); view = city.mitte; Sfx.song("schleichen"); _camera(10)
 	hud.say(city.auftakt if drehs.is_empty() else Kasse.DREHS[drehs[0]][2], 5)
 	if dr("eile"): raise(false, me.position); alarm_t = 4.0; hud.say("Alarm von Anfang an. Schnell rein, schnell raus!", 5)
 	if dr("enten"): for i in 11: var p := city.platz(Rect2(3, 1, 38, 27)); if p.x >= 0: _ente(p, 9999.0, randf_range(1, 9))
 
+func _lampe() -> void: var l := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(9, 9); l.mesh = pm; l.position.y = .08; var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/schein.gdshader"); sm.set_shader_parameter("col", Color(1, .85, .55, .5)); l.material_override = sm; l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; me.add_child(l)
+## Licht passend zum Dreh
+func _licht() -> void:
+	for q: String in drehs:
+		match q:
+			"dunkel": city.amb = Color(city.amb.r * .36, city.amb.g * .40, city.amb.b * .66); city.sonne = city.sonne.darkened(.6); city.himmel = Color("0a1119"); city.linse_aus = 1e9
+			"eis": city.amb = Color(city.amb.r * .84, city.amb.g * .96, city.amb.b * 1.16); city.sonne = Color("dbeaff"); city.himmel = Color("3f6f86")
+			"mond": city.amb = Color(city.amb.r * .74, city.amb.g * .72, city.amb.b * 1.08); city.himmel = Color("141432")
+
 ## Beim allerersten Mal geht es sofort mit Level 1 los, danach mit der Karte
 func _erste() -> Node:
 	Kasse.lade(); if "--fahrt" in OS.get_cmdline_user_args(): return Game.neu(5)
 	# Zum Ausprobieren: Adresse mit ?level=40 schaltet alles bis Level 40 frei
-	var w: Variant = JavaScriptBridge.eval("(location.search.match(/level=([0-9]+)/)||[0,'0'])[1]", true) if OS.has_feature("web") else "0"
+	# ?linie=1 öffnet den Wachdienst, ?linie=2 die Polizei
+	var w: Variant = JavaScriptBridge.eval("(location.search.match(/linie=([0-2])/)||[0,''])[1]", true) if OS.has_feature("web") else ""
+	if str(w) in ["0", "1", "2"]: Kasse.waehle(int(str(w)))
+	w = JavaScriptBridge.eval("(location.search.match(/level=([0-9]+)/)||[0,'0'])[1]", true) if OS.has_feature("web") else "0"
 	if int(str(w)) > 0: Kasse.hoch = maxi(Kasse.hoch, mini(9999, int(str(w)))); return Karte.new()
-	return Game.neu(1) if Kasse.level.is_empty() and Kasse.versuche.is_empty() else Karte.new()
+	return Game.neu(1) if Kasse.linie == 0 and Kasse.level.is_empty() and Kasse.versuche.is_empty() else Karte.new()
 func dr(n: String) -> bool: return n in drehs
 ## Anderer Ort oder derselbe noch mal
 func wechsel(i: int) -> void: Sfx.play("klick"); tausche(func() -> Node: return Game.neu(i))
@@ -195,10 +205,12 @@ func _people() -> void:
 	var sp := city.platz(city.haus.grow(4).intersection(Rect2(2, 1, 40, 27))) if randf() < .6 else city.platz(Rect2(14, 18.6, 24, 1.8))
 	if sp.x >= 0 and (level == 0 or level >= 3 and randf() < .6): schwein = Schwein.new(); schwein.g = self; schwein.position = sp; add_child(schwein)
 	if Kasse.hat("rudi"): rudi = Rudi.new(); rudi.g = self; rudi.position = city.start + Vector3(-1.2, 0, .2); add_child(rudi)
-	var looks := [{"coat": "dc4a3a", "hat": "hut", "hatc": "f4e6cb", "skin": "a8694a", "nosec": "9a5038"}, {"coat": "9fd8bd", "hat": "dutt", "hair": "b8503c"}, {"coat": "8cc7e0", "hat": "haar", "hair": "e8c26a", "tie": "dc4a3a", "fat": 1.15}, {"coat": "f2a59b", "hat": "hut", "hatc": "5b3a63", "skin": "d99a72", "nose": 1.5}, {"coat": "5b3a63", "hat": "haar", "hair": "2a2a2a", "skin": "8a563c", "nosec": "7a4630", "scarf": "f0aa28"}]
+	_passanten()
+	for x in guards: x.fig.hops = fig.hops
+func _passanten() -> void:
+	var looks := LOOKS
 	for i in 5:
 		var f := Figure.make(looks[i]); var n := Vector3(4 + i * 8.5, 0, 27.9 if i % 2 else 19.6); f.position = n; f.hops = fig.hops; add_child(f); walkers.append({"fig": f, "way": PackedVector3Array(), "wait": randf() * 3, "z": n.z, "scared": false})
-	for x in guards: x.fig.hops = fig.hops
 
 func _cars() -> void:
 	flee = Car.make("e8574a", "flucht"); flee.position = city.auto; add_child(flee); city.solid(city.auto.x - 1.8, 21.1, city.auto.x + 1.8, 22.9, false)
@@ -490,9 +502,11 @@ func _schritt(d: Vector3) -> bool:
 		else: vv.z = 0
 	me.position = p; return ok
 
-func _play(dt: float) -> void:
+func lauftempo() -> float: return 4.25 * maxf(.62, 1 - last() * .06 * 6 / cap) * (1.0 + .05 * Kasse.stufe("schuhe")) * (.62 if tarn > 0 else 1.0)
+## Laufen, hechten, springen, Aufgaben erledigen. Gilt für alle, die man zu Fuß spielt
+func _lauf(dt: float) -> void:
 	clock += dt; var sp := 0.0; knocked = maxf(0, knocked - dt); fig.dizzy = knocked > 0; hecht_cd = maxf(0, hecht_cd - dt); kette_t = maxf(0, kette_t - dt)
-	var v := Input.get_vector("links", "rechts", "hoch", "runter"); var top := 4.25 * maxf(.62, 1 - last() * .06 * 6 / cap) * (1.0 + .05 * Kasse.stufe("schuhe")) * (.62 if tarn > 0 else 1.0); var glatt := city.glatt(me.position)
+	var v := Input.get_vector("links", "rechts", "hoch", "runter"); var top := lauftempo(); var glatt := city.glatt(me.position)
 	if finger >= 0 and armed == "":
 		hold += dt
 		if hold > .12: hold = .02; _steer()
@@ -545,6 +559,8 @@ func _play(dt: float) -> void:
 	if state != "spiel": return
 	var st := fig.t; fig.speed = sp; fig.work = work; fig.hurry = alarm and bag.is_empty()
 	if sp > 0 and int(st / PI) != int((st - dt * 13) / PI): Sfx.play("schritt", -10)
+func _play(dt: float) -> void:
+	_lauf(dt); if state != "spiel": return
 	# Beute einsammeln
 	for i in loot.size():
 		var l := loot[i]; l.cool = maxf(0, l.get("cool", 0.0) - dt)
@@ -713,12 +729,14 @@ func _things(dt: float) -> void:
 		l.node.position.y = absf(sin(t * 2 + l.at.x)) * .08 if city.open > .5 and not l.has("fest") else 0.0
 
 const YAW := .35
+## Soll die Kamera das ganze Haus zeigen?
+func drinnen() -> bool: return city.want_open
 const PITCH := .87
 func _camera(dt: float) -> void:
 	var a := get_viewport().get_visible_rect().size.aspect(); var goal := me.position + Vector3(0, .6, 0); var d := 33.0 * zoom * (1.12 if alarm else 1.0) * (.8 if dr("zwerg") else 1.0)
 	if a < 1: d *= 1.35
 	if state == "ende": d *= 1.1
-	elif city.want_open: goal = goal.lerp(city.mitte, .28); d *= 1.08   # Drinnen den ganzen Raum zeigen
+	elif drinnen(): goal = goal.lerp(city.mitte, .28); d *= 1.08   # Drinnen den ganzen Raum zeigen
 	if state == "spiel": goal += vv * .28
 	else: goal.x = clampf(goal.x, 8, 36)
 	view = view.lerp(goal, 1 - exp(-4.5 * dt)); dist = lerpf(dist, d, 1 - exp(-2.6 * dt))

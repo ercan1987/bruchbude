@@ -60,8 +60,10 @@ func _ready() -> void:
 	h = d.plan.h; nur_flucht = d.plan.art == "flucht"
 	w = WELT[d.ort]; var dunkel: bool = dr("dunkel"); var am: Color = w.amb; if dunkel: am = Color(.40, .45, .72)
 	aufbau(hud, Color(w.himmel) if not dunkel else Color("0a1119"), Color(w.sonne) if not dunkel else Color("7a86b8"), am); hud.f = self; Kit.material().set_shader_parameter("g_shade", null); sun.rotation_degrees = Vector3(-50, 32, 0); cam.near = 1; cam.far = 190; (tilt.material as ShaderMaterial).set_shader_parameter("power", .45)
+	_vorrat(); _boden(); _wagen(); _planen(); Sfx.song("fahrt"); hud.say(_spruch(), 4); _bild(9)
+func _spruch() -> String: return "Lenk mit dem Finger. Halt die Säcke fest!" if info.get("coarse", false) else "Lenken mit Pfeiltasten oder Maus. Halt die Säcke fest!"
+func _vorrat() -> void:
 	voll = clampi(ceili(int(d.beute) / 7000.0), 3, 6); saecke = voll; seife = int(d.get("seife", 2)); raketen = 1 + Kasse.stufe("rakete") if Kasse.hat("rakete") else 0; laenge = float(d.plan.get("laenge", 390 + int(h * 4) * 30))
-	_boden(); _wagen(); _planen(); Sfx.song("fahrt"); hud.say("Lenk mit dem Finger. Halt die Säcke fest!" if info.get("coarse", false) else "Lenken mit Pfeiltasten oder Maus. Halt die Säcke fest!", 4); _bild(9)
 
 # ---------- Aufbau ----------
 func _boden() -> void:
@@ -91,6 +93,12 @@ func _wagen() -> void:
 func _neu(art: String, z: float, q: float, e := {}) -> void: var o := {"art": art, "s": z, "x": q, "w": 1.0, "l": 1.0, "h": 2.0, "y": 0.0, "v": 0.0, "netz": art}; o.merge(e, true); plan.append(o)
 func _coins(z: float, n: int, f: Callable, hoch := 0.0) -> void: for i in n: _neu("muenze", z + i * 2.6, f.call(i), {"y": hoch})
 func _planen() -> void:
+	_strecke(); var anz: int = int(d.plan.get("cops", 1 + mini(3, int(d.wellen)) + int(h * 2.5))); if dr("doppelt"): anz += 2
+	anz = mini(anz, 12); for i in anz: plan.append({"art": "polizei", "s": lerpf(70, laenge - 130, (i + .3) / anz)})
+	plan.sort_custom(func(a: Dictionary, b2: Dictionary) -> bool: return a.s < b2.s)
+	_neu("tor", laenge, 0, {"netz": "tor", "w": 0.0}); _neu("schanze", laenge + 6, 0, {"w": 9.0, "l": 3.2, "breit": 3.1, "ziel": true})
+## Bunte Folge von Abschnitten bis kurz vor Schluss
+func _strecke() -> void:
 	var z := 46.0; var pool := ["verkehr", "slalom", "kegel", "schanze", "rollen", "turbo", "pfuetzen", "bogen", "gegen", "muenzen"]; var folge: Array = ["muenzen", "kegel", "schanze"] if d.plan.n == 5 else [["muenzen", "schanze"], ["kegel", "verkehr"], ["turbo", "schanze"], ["slalom", "kegel"]].pick_random(); var letzte := ""
 	while z < laenge - 70:
 		var n: String
@@ -100,10 +108,6 @@ func _planen() -> void:
 			n = pool.pick_random(); if n == letzte: continue
 			pool.erase(n)
 		letzte = n; z += call("_m_" + n, z) + 10.0 - 6.0 * h
-	var anz: int = int(d.plan.get("cops", 1 + mini(3, int(d.wellen)) + int(h * 2.5))); if dr("doppelt"): anz += 2
-	anz = mini(anz, 12); for i in anz: plan.append({"art": "polizei", "s": lerpf(70, laenge - 130, (i + .3) / anz)})
-	plan.sort_custom(func(a: Dictionary, b2: Dictionary) -> bool: return a.s < b2.s)
-	_neu("tor", laenge, 0, {"netz": "tor", "w": 0.0}); _neu("schanze", laenge + 6, 0, {"w": 9.0, "l": 3.2, "breit": 3.1, "ziel": true})
 func _m_muenzen(z: float) -> float: var a := randf_range(2.5, 4.2) * (1 if randf() < .5 else -1); _coins(z, 14, func(i: int) -> float: return sin(i * .42) * a); return 34
 func _m_kegel(z: float) -> float:
 	var q := randf_range(-2.6, 2.6); var g := "k%d" % int(z); gruppen[g] = 9; _coins(z, 4, func(_i: int) -> float: return q); var i := 0
@@ -199,11 +203,13 @@ func verbogen(p: Vector3) -> Vector3: var q := maxf(0, (-s + 2.0) - p.z); var c 
 func _process(dt: float) -> void:
 	dt = grund(dt); clock += dt; kette_t = maxf(0, kette_t - dt); schutz = maxf(0, schutz - dt); turbo = maxf(0, turbo - dt); schmier = maxf(0, schmier - dt); _quietsch -= dt
 	if state in ["los", "ziel", "sprung"]: _fahren(dt)
-	else: v = move_toward(v, 0, dt * 14); s += v * dt; _halt += dt; if _halt > 1.5: _fertig(false)
+	else: v = move_toward(v, 0, dt * 14); s += v * dt; _halt += dt; if _halt > 1.5: _fertig(geschafft())
 	_dinge(dt); _cops(dt); _bild(dt)
 
+func geschafft() -> bool: return false
+func grundtempo() -> float: return 17.0 + 6.5 * h + 4.0 * minf(1, s / laenge)
 func _fahren(dt: float) -> void:
-	tempo = 17.0 + 6.5 * h + 4.0 * minf(1, s / laenge); var ziel := 32.0 if turbo > 0 else tempo; v = move_toward(v, ziel, dt * (26 if turbo > 0 else 9)); s += v * dt
+	tempo = grundtempo(); var ziel := 32.0 if turbo > 0 else tempo; v = move_toward(v, ziel, dt * (26 if turbo > 0 else 9)); s += v * dt
 	var soll := 0.0; var ax := Input.get_axis("links", "rechts"); var a0 := cam.unproject_position(Vector3(0, 0, -s)); var a1 := cam.unproject_position(Vector3(1, 0, -s))
 	if state != "los": soll = clampf(-x * 3, -8, 8)
 	elif absf(ax) > .1: soll = ax * 11.5
@@ -224,12 +230,13 @@ func _fahren(dt: float) -> void:
 			if vy < -5: _gelandet()
 			y = 0; vy = 0
 	if y > auf: vy -= g * dt; y = maxf(auf, y + vy * dt)
+	_ankunft(dt); if state == "los" and y > 2.2 and vy < .3 and not has_meta("hoch"): set_meta("hoch", true); frech("Abflug!", 200, auto.position)
+func _ankunft(dt: float) -> void:
 	if state == "los" and s > laenge - 8: state = "ziel"; finger = -1; schutz = 99
 	if state == "ziel" and s > laenge + 9.2: state = "sprung"; vy = 13.5; v = 27; y = 1.7; Sfx.play("boing", 3, .8); Sfx.play("turbo", 0); lupe(1.0, .45); hud.pop(auto.position, "Ab nach Hause!")
 	if state == "sprung" and y <= .01 and s > laenge + 16:
 		v = move_toward(v, 0, dt * 60)
 		if v < 3: _fertig(true)
-	elif state == "los" and y > 2.2 and vy < .3 and not has_meta("hoch"): set_meta("hoch", true); frech("Abflug!", 200, auto.position)
 
 func _gelandet() -> void:
 	Sfx.play("plopp", 2, .6); shake = maxf(shake, .35); puff(auto.position, 5); wagen.hull.scale = Vector3(1.1, .78, 1.1); create_tween().tween_property(wagen.hull, "scale", Vector3.ONE, .4).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
@@ -285,7 +292,9 @@ func _dinge(dt: float) -> void:
 				if absf(rel) < 2.4 and absf(x - o.x) < 1.9 and rel < 8 and schutz < 1.1: dinge.erase(o); n.queue_free(); ladung[saecke].visible = true; saecke += 1; frech("Gerettet!", 300, auto.position); Sfx.play("beute")
 			"seife":
 				for c in cops: if c.st != "raus" and absf(c.s - o.s) < 2.4 and absf(c.x - o.x) < 1.9: _raus(c, "Eingeseift!", 700); Sfx.play("rutsch"); break
+			_: _extra(o, rel, dt)
 
+func _extra(_o: Dictionary, _rel: float, _dt: float) -> void: pass
 func _weg_damit(o: Dictionary, kraft: float) -> void:
 	var n: Node3D = o.node; bits.append({"node": n, "v": Vector3((o.x - x) * 4 + vx * .3 + randf_range(-3, 3), kraft * randf_range(.7, 1.1), -v * randf_range(.8, 1.25)), "s": Vector3(randf_range(3, 9), randf_range(-6, 6), randf_range(-6, 6)), "t": 1.8, "k": n.scale.x})
 

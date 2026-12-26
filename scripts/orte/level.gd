@@ -33,6 +33,8 @@ var baender: Array = []               # [Rect2, Richtung, Material]
 var strom := 0.0
 var _t := 0.0
 
+## Gegenseite: Man spielt Wache oder Polizei
+func gegen() -> bool: return p.get("linie", 0) > 0
 static func neu(plan: Dictionary) -> OrtLevel: var o := OrtLevel.new(); o.p = plan; o._planen(); return o
 
 # ---------- Grundriss ----------
@@ -59,7 +61,7 @@ func _planen() -> void:
 	match licht:
 		1: amb = Color(.98, .86, .86); sonne = Color("ffc890"); himmel = Color("4a3550")
 		2: amb = Color(.56, .60, .94); sonne = Color("8fa4ff"); himmel = Color("12253a")
-	kappe = {th.wand: th.dach, th.innen: "f4e6cb"}; auftakt = Levels.MECH[p.neu][4] if p.neu != "" else p.ziel.text; tipps = ["Leise gibt es einen dicken Bonus.", "Mit Seife stoppst du sogar die Schnellen.", "Schwere Beute macht dich langsam.", "Hechten befreit dich aus dem Griff."]
+	kappe = {th.wand: th.dach, th.innen: "f4e6cb"}; auftakt = Levels.neues(p)[4] if p.neu != "" else p.ziel.text; tipps = ["Leise gibt es einen dicken Bonus.", "Mit Seife stoppst du sogar die Schnellen.", "Schwere Beute macht dich langsam.", "Hechten befreit dich aus dem Griff."]
 	stern2 = "Leer geräumt"
 	var looks := [{"coat": "6b4a7a", "hatc": PLUM}, {"coat": "54616e", "hatc": "b0506e", "bart": "d9d3c8"}, {"coat": "3f6f5a", "hatc": "2a4a3a", "bart": "8a5a3c"}, {"coat": "7a4a3a", "hatc": "4a2a20"}]; wache = {"belt": "2a2a35", "hat": "kappe", "bart": "6b4030", "fat": 1.12, "nose": 1.2}; wache.merge(looks[r.randi() % 4], true)
 
@@ -75,11 +77,11 @@ func _verbinden() -> void:
 		_kante(e[0], e[1], "offen")
 	# Ein paar Rundwege, damit man Wachen ausweichen kann
 	for e: Array in rest: if r.randf() < .55: _kante(e[0], e[1], "offen")
-	if zum_tresor.size(): var e: Array = zum_tresor[0]; _kante(e[0], e[1], "schluessel" if p.zahl.schluessel else "tresor" if p.n >= 3 else "offen")
+	if zum_tresor.size(): var e: Array = zum_tresor[0]; _kante(e[0], e[1], "offen" if gegen() else "schluessel" if p.zahl.schluessel else "tresor" if p.n >= 3 else "offen")
 	# Fallen in die Durchgänge
 	var frei := kanten.filter(func(e: Dictionary) -> bool: return e.typ == "offen"); _mischen(frei); var arten := []; for i in p.zahl.laser: arten.append("laser")
 	for i in p.zahl.stempel: arten.append("stempel")
-	if p.n >= 12 and p.h > .3: arten.append("tuer")
+	if p.n >= 12 and p.h > .3 and not gegen(): arten.append("tuer")
 	_mischen(arten); for i in mini(arten.size(), maxi(1, frei.size() - (1 if frei.size() > 2 else 0))): if i < frei.size(): frei[i].typ = arten[i]
 func _mischen(a: Array) -> void: for i in range(a.size() - 1, 0, -1): var j := r.randi() % (i + 1); var q: Variant = a[i]; a[i] = a[j]; a[j] = q
 func _kante(a: int, b: int, typ: String) -> void:
@@ -90,14 +92,15 @@ func _kante(a: int, b: int, typ: String) -> void:
 	kanten.append({"a": a, "b": b, "typ": typ, "at": at, "lx": lx, "w": w})
 func _eingaenge() -> void:
 	# Vorne immer einer, ab Level 3 noch einer hinten oder an der Seite
-	var vorne := range((reihen - 1) * cols, reihen * cols).filter(func(i: int) -> bool: return i != tresor); var i: int = vorne[r.randi() % vorne.size()]; var typ := "offen" if p.n == 1 else "tuer"; _aussen(i, "s", typ)
-	if p.n >= 3:
+	var vorne := range((reihen - 1) * cols, reihen * cols).filter(func(i: int) -> bool: return i != tresor); var i: int = vorne[r.randi() % vorne.size()]; var typ := "offen" if p.n == 1 or p.art == "besuch" else "tuer"; _aussen(i, "s", typ)
+	for mal in 0 if p.n < 3 else 2 if gegen() and raeume.size() >= 6 else 1:
 		var o := []; for q in raeume.size():
 			if q == tresor: continue
+			if mal and q == kanten[-1].b: continue
 			if q < cols and zs[0] > 1.4: o.append([q, "n"])
 			if q % cols == 0 and q != i: o.append([q, "w"])
 			if q % cols == cols - 1 and q != i: o.append([q, "o"])
-		if o.size(): var e: Array = o[r.randi() % o.size()]; _aussen(e[0], e[1], "tuer")
+		if o.size(): var e: Array = o[r.randi() % o.size()]; _aussen(e[0], e[1], typ if p.art == "besuch" else "tuer")
 func _aussen(i: int, seite: String, typ: String) -> void:
 	var re: Rect2 = raeume[i].rect; var w := 1.5; var lx := seite in ["n", "s"]; var at: Vector3
 	if lx: at = Vector3(snappedf(re.get_center().x + r.randf_range(-1, 1), .5) + .25, 0, zs[-1] + .25 if seite == "s" else zs[0] + .25)
@@ -314,6 +317,7 @@ func _leute() -> void:
 	for i in int(p.zahl.saug): saug.append(_platz(l[(i * 2 + 1) % l.size()].rect, .8))
 
 func ziel() -> String:
+	if gegen(): return ""
 	if not verboten(g.me.position) and g.trunk == 0: return "Rein da: " + str(p.name)
 	if p.zahl.schluessel and not g.flags.has("schluessel") and tresor >= 0 and p.ziel.art == "haupt": return "Hol den Schlüssel von der Wache"
 	return "Schnapp dir die Beute"

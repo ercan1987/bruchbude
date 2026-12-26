@@ -62,5 +62,10 @@ static func form(k: Kit, n: String, gr := 1.0) -> void:
 		"seife":
 			k.lathe(Vector3.ZERO, [[0, .012], [.95, .012], [1.0, .03], [.9, .05], [0, .05]], Kit.col("bfeaf4", .95), 18); k.box(Vector3(.1, .16, 0), Vector3(.5, .22, .34), Kit.col("ff9fb8", .8), .1, 3); k.box(Vector3(.1, .27, 0), Vector3(.3, .04, .18), Kit.col("ffd0dc", .8), .015)
 			for e: Array in [[-.5, .3, .16], [.62, -.4, .12], [-.35, -.5, .1], [.5, .5, .14], [-.75, -.05, .08]]: k.ball(Vector3(e[0], .1, e[1]), Vector3.ONE * e[2], Kit.col("eefaff", .98), 9)
+		"kiste": k.box(Vector3(0, .62, 0), Vector3(1.25, 1.24, 1.25), Kit.col("c98f58", .2), .08, 1); for x: float in [-.52, .52]: k.box(Vector3(x, .62, 0), Vector3(.18, 1.3, 1.32), Kit.col("a87040", .2), .03, 1); k.box(Vector3(0, .62, .64), Vector3(1.2, .16, .06), Kit.col("a87040", .2), .02, 1, Basis(Vector3.BACK, .75))
+		"tortenwurf": k.cyl(Vector3.ZERO, .55, .22, Kit.col("d99a5c", .3), 16); k.lathe(Vector3(0, .2, 0), [[.52, 0], [.5, .16], [.3, .3], [0, .34]], Kit.col("fffaf0", .5), 16); k.ball(Vector3(0, .6, 0), Vector3.ONE * .13, Kit.col("dc4a3a", .8), 8)
+		"fangnetz":
+			for i in 6: k.box(Vector3(-1.4 + i * .56, .05 + (1 - absf(i - 2.5) / 2.5) * .5, 0), Vector3(.05, .05, 3.0), Kit.col("f4e6cb", .3), .01)
+			for j in 6: k.box(Vector3(0, .3, -1.4 + j * .56), Vector3(3.0, .05, .05), Kit.col("f4e6cb", .3), .01)
 		"wuerfel": k.box(Vector3(0, .75, 0), Vector3(1.75, 1.5, 1.6), Kit.col("ffffff", .3), .16, 2)
 		"flamme": k.ball(Vector3.ZERO, Vector3(.32, .32, .9), Kit.col("ff9a3c", 1.0), 10); k.ball(Vector3(0, 0, -.15), Vector3(.18, .18, .55), Kit.col("fff0a8", 1.0), 8)

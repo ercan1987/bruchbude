@@ -32,8 +32,13 @@ static func welt(n: int) -> int: return (n - 1) / 10
 static func faktor(n: int) -> float: return 1.0 + .02 * (n - 1)
 
 static func plan(n: int) -> Dictionary:
-	if not _merk.has(n): _merk[n] = _bau(n)
-	return (_merk[n] as Dictionary).duplicate(true)
+	var i := Kasse.linie * 1000000 + n
+	if not _merk.has(i): _merk[i] = _bau(n) if Kasse.linie == 0 else Dienstplan.wache(n) if Kasse.linie == 1 else Dienstplan.polizei(n)
+	return (_merk[i] as Dictionary).duplicate(true)
+## Was ist neu in diesem Level? [ab, Preis, höchstens, Titel, Erklärung, Symbol]
+static func neues(p: Dictionary) -> Array:
+	if p.neu == "flucht": return [5, 0, 1, "Flucht", "Lenken, springen, Säcke festhalten!", "auto"]
+	return [MECH, Dienstplan.WACHE, Dienstplan.POLIZEI][int(p.get("linie", 0))][p.neu]
 ## Ort ohne Level, für Tests
 static func frei(i: int, d := "") -> Dictionary: return {"n": 0, "art": "frei", "ort": i, "name": Game.ORTE[i][0], "drehs": [d] if d != "" else [], "neu": "", "h": .2, "tempo": 1.0, "sicht": 1.0, "zone": .52, "zeiger": 3.7, "schloss": 1.0, "ziel": {"art": "frei", "wert": 0, "text": ""}, "total": 0, "zeit": 0, "par": 60, "saat": i, "polizei": []}
 

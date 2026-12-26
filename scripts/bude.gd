@@ -34,12 +34,15 @@ static func platz(k: Kit) -> void:
 	k.lathe(Vector3(3.6, .16, 2.6), [[.3, -.16], [.56, -.16], [.62, 0], [.56, .16], [.3, .16], [.3, -.16]], Kit.col(City.INK, .3), 16); k.lathe(Vector3(3.9, .48, 2.5), [[.3, -.16], [.56, -.16], [.62, 0], [.56, .16], [.3, .16], [.3, -.16]], Kit.col("39424f", .3), 16)
 	k.cyl(Vector3(-3.3, 0, 2.0), .45, 1.15, Kit.col("3f77c4", .5), 14); k.lathe(Vector3(-1.9, 0, 6.6), [[.06, 0], [.06, 1.1]], Kit.col(City.WOOD), 7); k.box(Vector3(-1.9, 1.3, 6.6), Vector3(.5, .46, .8), Kit.col(City.RED, .5), .16, 3)
 static func huette_node() -> Node3D:
-	var n := Node3D.new(); n.add_child(Kit.stueck(Kit.lager("bude_platz", platz))); n.add_child(Kit.stueck(Kit.lager("bude_huette", huette)))
+	var n := Node3D.new(); _haus(n)
 	for i: String in Kasse.teile: n.add_child(ausbau(i))
 	return n
 
+## Grundstück und Haus der gewählten Linie
+static func _haus(n: Node3D) -> void:
+	n.add_child(Kit.stueck(Kit.lager("bude_platz" if Kasse.linie == 0 else "stube_platz%d" % Kasse.linie, platz if Kasse.linie == 0 else Stube.platz.bind(Kasse.linie)))); n.add_child(Kit.stueck(Kit.lager("bude_huette", huette) if Kasse.linie == 0 else Kit.lager("stube%d" % Kasse.linie, Stube.haus.bind(Kasse.linie))))
 ## Jeder Ausbau ist ein Stück zum Anschauen
-static func ausbau(i: String) -> Node3D: var n := Kit.stueck(Kit.lager("ausbau_" + i, _teil.bind(i))); n.name = i; return n
+static func ausbau(i: String) -> Node3D: var n := Kit.stueck(Kit.lager("ausbau_" + i, _teil.bind(i) if not Stube.ORT.has(i) else Stube.teil.bind(i))); n.name = i; return n
 static func _teil(k: Kit, i: String) -> void:
 	var gd := Kit.col("ffc53a", .92); var cr := Kit.col(City.CREAM, .4); var hz := Kit.col(City.WOOD, .2); var rt := Kit.col(City.RED, .6); var tl := Kit.col(City.TEAL, .5); var st := Kit.col("a9b6c4", .85)
 	match i:
@@ -90,9 +93,10 @@ func _ready() -> void:
 	Kasse.lade(); aufbau(hud, Color("174f47"), Color("ffe9c4"), Color(1, .98, .95)); hud.h = self; Kit.material().set_shader_parameter("g_shade", null); cam.fov = 26; cam.near = 4
 	var mp := PlaneMesh.new(); mp.size = Vector2(170, 130); var mt := MeshInstance3D.new(); mt.mesh = mp; mt.position = Vector3(0, -.92, 0); var mm := ShaderMaterial.new(); mm.shader = load("res://shaders/tisch.gdshader"); mm.set_shader_parameter("a", Color("1c6a5e")); mm.set_shader_parameter("b", Color("9edbc2")); mt.material_override = mm; mt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mt)
 	for e: Array in [["klebeband", -19, -7, .8], ["stift2", 19, -9, .5], ["schere", 20, 9, -.5], ["kleber", -17, 7, 0.0]]: var q := Kit.stueck(Kram.netz(e[0])); q.position = Vector3(e[1], -.9, e[2]); q.rotation.y = e[3]; add_child(q)
-	add_child(Kit.stueck(Kit.lager("bude_platz", platz))); add_child(Kit.stueck(Kit.lager("bude_huette", huette)))
+	_haus(self)
 	for i: String in Kasse.teile: teile[i] = ausbau(i); add_child(teile[i])
-	_troph(); held = Figure.make(Game.HERO); held.position = HELD_WEG[0]; add_child(held); wagen = Car.make("e8574a", "flucht"); wagen.gelenkt = true; wagen.position = Vector3(6.8, .06, 5.4); wagen.rotation.y = PI + .1; add_child(wagen)
+	if Kasse.linie == 0: _troph()
+	held = Figure.make(Kasse.held()); held.position = HELD_WEG[0]; add_child(held); wagen = Car.make("e8574a", "flucht") if Kasse.linie == 0 else Car.make("9a6fc0") if Kasse.linie == 1 else Car.make(City.CREAM, "polizei"); wagen.gelenkt = true; wagen.position = Vector3(6.8, .06, 5.4); wagen.rotation.y = PI + .1; add_child(wagen)
 	if Kasse.hat("rudi"): _rudi()
 	Sfx.song("bude"); _bild(9)
 ## Was man schon heimgebracht hat, steht im Garten
@@ -112,10 +116,10 @@ func kaufe(n: String) -> void:
 	if erst: teile[n] = ausbau(n); add_child(teile[n]); teile[n].scale = Vector3.ONE * .01
 	else: teile[n].scale = Vector3(1.25, .7, 1.25)
 	create_tween().tween_property(teile[n], "scale", Vector3.ONE, .55).set_trans(Tween.TRANS_BACK if erst else Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT); Sfx.play("kasse", 3); Sfx.play("wand", -2); Sfx.play("boing", -4, 1.2); shake = .5; zittern(40)
-	var m: Vector3 = {"schuhe": Vector3(1.7, 4, 0), "sack": Vector3(-6.5, 1.5, 3.6), "seife": Vector3(-4.6, 2, -1.8), "rakete": Vector3(9.4, 1, 1.4), "feder": Vector3(4.6, 1.5, -2.6), "rudi": Vector3(-8.4, 3, -3.2), "garten": Vector3(7.8, 1.5, -3.6), "magnet": Vector3(.6, 5, -2.9), "palast": Vector3(2.9, 4, -4.6)}[n]; puff(m, 10, 1.7); geld(m, 8, 6); schau = m
-	hud.say(Kasse.AUSBAU[n][3] if erst else "%s Stufe %d!" % [Kasse.AUSBAU[n][0], Kasse.stufe(n)], 3.2); hud.pop(m + Vector3(0, 2, 0), Kasse.AUSBAU[n][0] + ("!" if erst else " %d" % Kasse.stufe(n)))
+	var m: Vector3 = {"schuhe": Vector3(1.7, 4, 0), "sack": Vector3(-6.5, 1.5, 3.6), "seife": Vector3(-4.6, 2, -1.8), "rakete": Vector3(9.4, 1, 1.4), "feder": Vector3(4.6, 1.5, -2.6), "rudi": Vector3(-8.4, 3, -3.2), "garten": Vector3(7.8, 1.5, -3.6), "magnet": Vector3(.6, 5, -2.9), "palast": Vector3(2.9, 4, -4.6)}.get(n, Stube.ORT.get(n, Vector3.ZERO)); puff(m, 10, 1.7); geld(m, 8, 6); schau = m
+	hud.say(Kasse.ausbau()[n][3] if erst else "%s Stufe %d!" % [Kasse.ausbau()[n][0], Kasse.stufe(n)], 3.2); hud.pop(m + Vector3(0, 2, 0), Kasse.ausbau()[n][0] + ("!" if erst else " %d" % Kasse.stufe(n)))
 	if n == "rudi" and erst: _rudi()
-	if n == "palast": Sfx.play("sieg"); for i in 5: geld(m + Vector3(0, i, 0), 8, 8)
+	if n in ["palast", "pokal", "marke"]: Sfx.play("sieg"); for i in 5: geld(m + Vector3(0, i, 0), 8, 8)
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
@@ -132,6 +136,7 @@ func _process(dt: float) -> void:
 		_nah += dt; held.speed = 0; held.face = .3; if _nah > 2.5: _nah = 0; _hi = (_hi + 1) % HELD_WEG.size()
 	else: held.position += d.normalized() * minf(d.length(), 1.3 * dt); held.speed = 1.3; held.face = atan2(d.x, d.z)
 	if rudi: rudi.position.y = absf(sin(t * 3)) * .25; rudi.rotation.y = .5 + sin(t * .7) * .6
+	if teile.has("hubi"): (teile.hubi as Node3D).position.y = sin(t * 1.4) * .22
 	if teile.has("feder"): (teile.feder as Node3D).scale.y = 1 + sin(t * 3) * .04
 	for n: String in teile: if n == "schuhe": (teile[n] as Node3D).rotation.z = sin(t * 1.3) * .012
 	_bild(dt)
