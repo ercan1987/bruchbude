@@ -71,7 +71,7 @@ func _zug() -> void:
 		# Schiebetür
 		var q := Kit.new(); q.box(Vector3(1.25, 1.05, 0), Vector3(2.46, 2.1, .24), Kit.col(CREAM, .4), .08, 2); q.box(Vector3(1.25, 1.05, .1), Vector3(1.9, .18, .14), Kit.col(c, .5), .05, 1, Basis(Vector3.BACK, .6)); q.box(Vector3(1.25, 1.05, .1), Vector3(1.9, .18, .14), Kit.col(c, .5), .05, 1, Basis(Vector3.BACK, -.6)); q.cyl(Vector3(1.25, 1.05, .1), .26, .16, Kit.col(MUST, .85), 14, Basis(Vector3.RIGHT, PI / 2))
 		var id := "wagen%d" % i; var nd := q.node(); nd.position = Vector3(x0 + 2.5, 0, 7.3); zug.add_child(nd); tor(id, nd, Vector2(x0 + 2.5, 7), Vector2(x0 + 5, 7.5), 0, Vector3(2.4, 0, .2))
-		dinge.append({"id": id, "at": Vector3(x0 + 3.75, 1.4, 7.4), "stand": Vector3(x0 + 3.75, 0, 8.1), "r": 8.0, "far": .7, "time": 5.0, "label": "Tür knacken", "icon": "dietrich", "wenn": func() -> bool: return _da and weg < 0, "tat": oeffne.bind(id)})
+		dinge.append({"id": id, "at": Vector3(x0 + 3.75, 1.4, 7.4), "stand": Vector3(x0 + 3.75, 0, 8.1), "stand2": Vector3(x0 + 3.75, 0, 6.4), "r": 8.0, "far": .7, "time": 5.0, "label": "Tür knacken", "icon": "dietrich", "wenn": func() -> bool: return _da and weg < 0, "tat": oeffne.bind(id)})
 		u.box(Vector3(x1 + .75, .5, 5.75), Vector3(1.6, .2, .3), Kit.col(INK, .5), .06); solid(x1, 4, x1 + 1.5, 7.5, false)
 		for x: float in [x0 + 1.4, x0 + 6.1]: for z: float in [3.95, 7.55]: _rad(Vector3(x, .38, z), .38)
 	# Lok

@@ -2,6 +2,7 @@ extends Node
 ## Handgriffe für alle Tests: warten, tippen, hinlaufen, Bilder machen
 var g: Game
 var bad := 0
+var schlau := false                # hechtet sich frei, wenn eine Wache zupackt
 func ok(b: bool, t: String) -> void: print("OK     " if b else "FEHLER ", t); bad += 0 if b else 1
 ## Spielzeit statt Uhrzeit: Beim Testen läuft alles langsamer
 func wait(s: float) -> void:
@@ -20,6 +21,7 @@ func hin(p: Vector3, s := 14.0) -> bool:
 	while g.clock < e and g.state == "spiel":
 		if g.near(p, .35): return true
 		if g.way.is_empty(): g._walk_to(p)
+		if schlau and g.caught > .12: g.hechte(); g._walk_to(p)
 		await get_tree().process_frame
 	return false
 func tu(id: String, s := 12.0) -> bool:

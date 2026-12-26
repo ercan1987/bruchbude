@@ -43,7 +43,7 @@ func villa() -> void:
 func fabrik() -> void:
 	await los(3); await bild("3_los"); weg_mit([0, 1]); ok(await hin(Vector3(29.7, 0, 19.2), 25), "Zur Tür"); ok(await tu("tuer2"), "Tür auf"); ok(await hin(Vector3(29.7, 0, 15.5), 9), "Drin")
 	for x in g.guards: x.position = Vector3(10, 0, 3)
-	await hin(Vector3(28, 0, 13.6), 5); var a := g.me.position; await hin(Vector3(23, 0, 13.75), 5); a = g.me.position; await wait(1); ok(g.me.position.x < a.x - 2, "Band schiebt %.1f m" % (a.x - g.me.position.x))
+	await hin(Vector3(28, 0, 13.6), 5); var a := g.me.position; await hin(Vector3(23, 0, 13.75), 5); g.way.clear(); a = g.me.position; await wait(1); ok(g.me.position.x < a.x - 2, "Band schiebt %.1f m" % (a.x - g.me.position.x))
 	await hin(Vector3(28.5, 0, 13), 8); var e := g.clock + 14
 	while g.clock < e and g.bag.size() < 2: g._walk_to(Vector3(28.5, 0, 12.9)); await get_tree().process_frame
 	ok(g.bag.size() >= 1, "Goldkekse %d" % g.bag.size()); await bild("3_keks")

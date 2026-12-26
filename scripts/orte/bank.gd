@@ -33,7 +33,7 @@ func _tresor() -> void:
 	for i in 4: v.box(Vector3(-.3, .95, 1), Vector3(.07, .07, .9), Kit.col(MUST, .9), .03, 1, Basis(Vector3.RIGHT, i * PI / 4))
 	for i in 8: v.ball(Vector3(-.13, .95, 1) + Basis(Vector3.RIGHT, i * PI / 4) * Vector3(0, .85, 0), Vector3.ONE * .07, Kit.col(CREAM, .9), 8)
 	rad = v.node(); rad.position = Vector3(23.75, 0, 8); add_child(rad); tor("tresor", rad, Vector2(23.5, 8), Vector2(24, 10), -1.75)
-	dinge.append({"id": "tresor", "at": Vector3(23.75, 1.4, 9), "stand": Vector3(22.8, 0, 9), "r": 9.0, "far": .6, "time": 4.5, "label": "Tresor öffnen", "icon": "tresor", "tat": func() -> void: oeffne("tresor"); g.hud.say("Offen! Alles, was glänzt, gehört dir.")})
+	dinge.append({"id": "tresor", "at": Vector3(23.75, 1.4, 9), "stand": Vector3(22.8, 0, 9), "stand2": Vector3(24.8, 0, 9), "r": 9.0, "far": .6, "time": 4.5, "label": "Tresor öffnen", "icon": "tresor", "tat": func() -> void: oeffne("tresor"); g.hud.say("Offen! Alles, was glänzt, gehört dir.")})
 
 func _houses() -> void:
 	# Häuserzeile hinten

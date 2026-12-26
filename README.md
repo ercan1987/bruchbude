@@ -1,27 +1,27 @@
 # Bruchbude
 
-Ein Einbruchsspiel in einer Spielzeugstadt aus dem Bausatz. Du schaust schräg von oben, Häuser klappen auf wie Puppenhäuser, und du räumst sie aus: leise mit Dietrich, Wurst und Quakente oder laut mit Dynamit. Fünf Orte: Bank, Museum, Villa, Keksfabrik und Goldzug.
+Ein Einbruchsspiel in einer Spielzeugstadt aus dem Bausatz. Du räumst Bank, Museum, Villa, Keksfabrik, Goldzug und Zoo aus, flüchtest mit dem Auto quer über den Basteltisch und baust mit der Beute deine krumme Bude aus. Leise mit Dietrich, Wurst und Tarnung oder laut mit Dynamit, Seife und Hechtrolle. Jeder Bruch hat einen anderen Dreh.
 
 **Spielen:** https://ercan1987.github.io/bruchbude/ (Rechner und Handy, hoch oder quer)
 
 ## Steuerung
-- Tippen oder klicken: hinlaufen und benutzen. Halten: hinterherlaufen
-- WASD oder Pfeile: laufen, E: benutzen, 1 bis 3: Werkzeuge, M: Ton, Mausrad oder zwei Finger: Zoom
+- **Bruch:** Tippen oder klicken: hinlaufen und benutzen. Halten: hinterherlaufen. WASD oder Pfeile: laufen, E: benutzen, Leertaste oder rechte Maustaste: hechten, 1 bis 7: Werkzeuge, Mausrad oder zwei Finger: Zoom
+- **Schloss:** im grünen Feld tippen (oder E)
+- **Flucht:** Finger oder Maus ziehen, Pfeile oder A und D: lenken. Leertaste: Seife werfen, Umschalt: Turbo
+- M: Ton
 
 ## Entwickeln
 Godot 4.8, GL-Compatibility-Renderer. Alle Formen entstehen aus Code, es gibt keine 3D-Dateien.
 
-- `scripts/kit.gd`: Baukasten für runde Formen
-- `scripts/city.gd`: Grundlage für jeden Ort: Bodenplatte, Wege, Sichtlinien, Bauteile, Aufklappen
-- `scripts/orte/`: die Orte, je eine Datei
-- `scripts/game.gd`: Ablauf, Steuerung, Kamera, Grafik-Automatik
-- `scripts/figure.gd`, `guard.gd`, `hund.gd`, `car.gd`: Figuren, Wachen und Polizei, Hunde, Autos
-- `scripts/hud.gd`, `sfx.gd`: Anzeige, Klänge
-- `tools/make_sound.py`: erzeugt Klänge und Musik
-- `tests/lauf.sh bruch 640x360`: spielt alle Abläufe durch. `ehrlich`: Testspieler ohne Schummeln. `look`: Bilder nach `/tmp`
-- `node tests/web.js bruch 640x360`: dasselbe im Browser, ohne Godot. `tempo`: neue Orte, `echte`: ohne Schummeln, `fotos`: Bilder, `titel`: Anzeige, `lesen`: Schreibfehler. `node tests/klick.js` klickt die fertige Version durch
-- `web/packen.py`: aktualisiert `docs/` ohne Godot
-- `web/bauen.sh`: baut die Webversion nach `docs/`
+- `scripts/buehne.gd`, `malen.gd`: Grundlage für Szenen und Anzeigen
+- `scripts/game.gd`, `hud.gd`: der Bruch. `scripts/city.gd`, `scripts/orte/`: die Orte
+- `scripts/fahrt.gd`, `fahrt_hud.gd`, `kram.gd`: die Flucht
+- `scripts/bude.gd`, `bude_hud.gd`, `kasse.gd`: Zuhause, Ausbau, Speichern
+- `scripts/figure.gd`, `guard.gd`, `hund.gd`, `pinguin.gd`, `strauss.gd`, `schwein.gd`, `rudi.gd`, `car.gd`: alles, was sich bewegt
+- `scripts/kit.gd`: Baukasten für runde Formen. `scripts/sfx.gd`, `tools/make_sound.py`: Klänge und Musik
+- `node tests/web.js <Test> 640x360`: Tests im Browser, ohne Godot. `lesen`: Schreibfehler, `bruch`: Bank, `tempo`: andere Orte, `neues`: Werkzeuge, Zoo, Drehs und ganzer Kreislauf, `jagen`: Flucht, `hutte`: Bude, `echte`: Testspieler ohne Schummeln, `fotos`: Bilder
+- `node tests/klick.js`: klickt die fertige Version durch, mit Adresse auch die Live-Seite
+- `web/packen.py`: aktualisiert `docs/` ohne Godot. `web/bauen.sh`: baut mit Godot
 
 Wo das Projekt steht und was als Nächstes kommt: [STAND.md](STAND.md)
 

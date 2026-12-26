@@ -50,7 +50,8 @@ func tausche(bau: Callable) -> void:
 	Blende.zu(get_tree(), _jetzt.bind(bau))
 func _jetzt(bau: Callable) -> void:
 	Engine.time_scale = 1.0 if not test() else Engine.time_scale
-	var p := get_parent(); var tree := get_tree(); var war := tree.current_scene == self; get_window().size_changed.disconnect(_fit); p.remove_child(self); var n: Node = bau.call(); p.add_child(n); if war: tree.current_scene = n
+	var p := get_parent(); var tree := get_tree(); var war := tree.current_scene == self; if tree.root.size_changed.is_connected(_fit): tree.root.size_changed.disconnect(_fit)
+	p.remove_child(self); var n: Node = bau.call(); p.add_child(n); if war: tree.current_scene = n
 	queue_free()
 
 ## Kurze Zeitlupe für große Momente

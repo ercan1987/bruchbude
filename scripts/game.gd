@@ -93,7 +93,7 @@ var _regen := 0.0
 var _pl := 0
 
 func _ready() -> void:
-	if not direkt: _weg = true; set_process(false); set_process_input(false); _jetzt.call_deferred(func() -> Node: return Bude.new()); return
+	if not direkt: _weg = true; set_process(false); set_process_input(false); _jetzt.call_deferred(func() -> Node: return Fahrt.new() if "--fahrt" in OS.get_cmdline_user_args() else Bude.new()); return
 	Kasse.lade(); dreh = Kasse.dreh.get(nr, ""); city = ort(nr); city.g = self; tools = city.werkzeug.duplicate(); cap = 8 if Kasse.hat("sack") else 6
 	if Kasse.hat("seife"): tools["seife"] = tools.get("seife", 0) + 2
 	if Kasse.hat("feder"): tools["feder"] = 2

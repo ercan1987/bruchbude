@@ -8,10 +8,25 @@ func ab() -> void:
 		await hin(g.city.auto + Vector3(.4, 0, -1.8), 25); await warte(func() -> bool: return g.bag.is_empty(), 2)
 		if g.trunk > 0 and g.bag.is_empty(): await tu("auto"); break
 	while g.state == "flucht": await get_tree().process_frame
+func warte_frei(p: Vector3, r: float, s := 40.0) -> void:
+	var e := g.clock + s
+	while g.clock < e and g.state == "spiel":
+		if g.guards.all(func(x: Guard) -> bool: return x.position.distance_to(p) > r): return
+		await get_tree().process_frame
+func bank() -> void:
+	for runde in 2:
+		await los(0); await hin(Vector3(27, 0, 27.5)); await warte_frei(Vector3(31, 0, 9), 13); await hin(Vector3(31.5, 0, 13)); g.job = {"id": "setzen", "tool": "dyn", "stand": Vector3(30.6, 0, 9), "far": 3.0, "time": 0.0}; g._walk_to(Vector3(30.8, 0, 10)); await wait(1.5); await hin(Vector3(32, 0, 5)); await wait(1.6)
+		for l in g.loot: if not l.has("mine") and g.bag.size() < 3 + runde * 2: await hin(l.at, 5)
+		g._finish({"id": "setzen", "tool": "wand", "stand": Vector3(31.8, 0, 13)}); await hin(Vector3(31.5, 0, 4)); await hin(Vector3(12.5, 0, 4)); await ab(); bilanz("Bank laut %d" % (runde + 1))
+	for runde in 2:
+		await los(0); await hin(Vector3(12.5, 0, 12)); await hin(Vector3(20.5, 0, 4)); await warte_frei(Vector3(21.3, 0, 8), 6.5); await tu("tuer"); await warte_frei(Vector3(21.3, 0, 8), 6.5); await tu("schalter"); await warte_frei(Vector3(21.3, 0, 8), 6.5); await tu("tresor")
+		for l in g.loot: if not l.has("mine") and g.bag.size() < 6 and l.at.x < 27.5: await hin(l.at, 5)
+		await warte_frei(Vector3(21.3, 0, 8), 6.5); await hin(Vector3(21.2, 0, 4)); await hin(Vector3(12.5, 0, 6)); await warte_frei(Vector3(12, 0, 20), 9); await ab(); bilanz("Bank leise %d" % (runde + 1))
 func _ready() -> void:
-	await wait(.1); var nur := -1
+	schlau = true; await wait(.1); var nur := -1
 	for a in OS.get_cmdline_user_args(): if a.is_valid_int(): nur = int(a)
-	for r in 3:
+	if nur in [-1, 0]: await bank()
+	for r in (3 if nur != 0 else 0):
 		if nur in [-1, 1]:
 			await los(1); await hin(Vector3(22, 0, 14), 20); await still(Vector3(30.5, 0, 10), 7); await hin(Vector3(30.5, 0, 9), 12); await tu("strom"); await hin(Vector3(25.4, 0, 8.4), 6); await hol("nase"); await hol("vase", 1)
 			await tu("tuer"); await hin(Vector3(30.2, 0, 1.6), 6); await hin(Vector3(7.6, 0, 2), 16); await hin(Vector3(7, 0, 17), 12); await still(g.city.auto, 6, 10); await ab(); bilanz("Museum")
@@ -30,4 +45,8 @@ func _ready() -> void:
 				await hin(Vector3(7 if tour == 0 else 22, 0, 12.5), 8); await hin(g.city.auto + Vector3(.4, 0, -1.8), 20); await warte(func() -> bool: return g.bag.is_empty(), 2)
 				if g.state != "spiel": break
 			await ab(); bilanz("Goldzug")
+		if nur in [-1, 5]:
+			await los(5); await hin(Vector3(22.2, 0, 19.4), 12); await still(Vector3(22.2, 0, 16), 7); await tu("tor"); await still(Vector3(18, 0, 13), 7); await hin(Vector3(15.2, 0, 12), 9); await tu("tuer")
+			for x in g.pingu.duplicate(): if x.state == "stand": await hin(x.position, 5)
+			await still(Vector3(18, 0, 13), 7, 15); await hin(Vector3(15.2, 0, 12.4), 6); await hin(Vector3(22.2, 0, 16), 8); await hin(g.city.auto + Vector3(.4, 0, -1.8), 12); await warte(func() -> bool: return g.trunk > 14000, 6); await ab(); bilanz("Zoo")
 	print("ENDE")

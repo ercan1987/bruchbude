@@ -104,7 +104,7 @@ func _stempel(x: float, z: float, takt: float) -> void:
 
 func _tueren() -> void:
 	tuer("tuer", Vector2(12, 2), Vector2(13.5, 2.5), RED, "Schloss knacken", 2.2, WAND); tuer("tuer2", Vector2(29, 17.5), Vector2(30.5, 18), RED, "Schloss knacken", 2.2)
-	tuer("kammer", Vector2(21.5, 9.5), Vector2(22.5, 10), PLUM, "Rezeptkammer knacken", 3.2, "", 1.1); dinge[-1].icon = "tresor"; dinge[-1].erase("stand2"); dinge[-1].stand = Vector3(22, 0, 10.5); dinge[-1].r = 7.0
+	tuer("kammer", Vector2(21.5, 9.5), Vector2(22.5, 10), PLUM, "Rezeptkammer knacken", 3.2, "", 1.1); dinge[-1].icon = "tresor"; dinge[-1].stand2 = Vector3(22, 0, 9); dinge[-1].stand = Vector3(22, 0, 10.5); dinge[-1].r = 7.0
 	k.box(Vector3(34, 1.0, 8.05), Vector3(.7, .7, .2), Kit.col(MUST, .6), .08, 2); k.cyl(Vector3(34, 1.0, 8.12), .24, .16, Kit.col(RED, .9), 16, Basis(Vector3.RIGHT, PI / 2))
 	dinge.append({"id": "notaus", "at": Vector3(34, 1.6, 8.1), "stand": Vector3(34, 0, 8.7), "r": 8.0, "far": .6, "time": .6, "label": "Not-Aus drücken", "icon": "hand", "immer": true, "wenn": func() -> bool: return halt <= 0, "tat": func() -> void: halt = 18; Sfx.play("plopp", 3, .6); g.hud.say("Alles steht. 18 Sekunden Ruhe!")})
 

@@ -21,7 +21,10 @@ const MITTE := HORIZONTAL_ALIGNMENT_CENTER
 func _ready() -> void: set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; process_mode = PROCESS_MODE_ALWAYS
 func say(s: String, t := 3.4) -> void: _say = s; _say_t = t
 ## Spruch im Bild: steigt auf und verschwindet
-func pop(p: Vector3, s: String, eur := 0, mal := 1) -> void: _pops.append({"p": p, "s": s, "e": eur, "m": mal, "t": 0.0}); if _pops.size() > 6: _pops.pop_front()
+func pop(p: Vector3, s: String, eur := 0, mal := 1) -> void:
+	# Schnell gesammelte Münzen zählen in einem Spruch hoch
+	if s == "" and _pops.size() and _pops[-1].s == "" and _pops[-1].t < .6: _pops[-1].e += eur; _pops[-1].t = .08; _pops[-1].p = p; return
+	_pops.append({"p": p, "s": s, "e": eur, "m": mal, "t": 0.0}); if _pops.size() > 6: _pops.pop_front()
 func _process(dt: float) -> void:
 	dt /= maxf(.01, Engine.time_scale) if not Buehne.test() else 1.0; _say_t -= dt; for e in _pops.duplicate(): e.t += dt; if e.t > 1.5: _pops.erase(e)
 
