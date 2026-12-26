@@ -8,6 +8,7 @@ var wheels: Array[Node3D] = []
 var hull: Node3D
 var lamp: Node3D
 var _t := randf() * 5
+var gelenkt := false              # wird von außen gefahren und gedreht (Flucht, Bude). set_process(false) reicht nicht, Godot schaltet es beim Einfügen wieder an
 static func make(color: String, kind := "") -> Car:
 	var c := Car.new(); var k := Kit.new(); var pc := Kit.col(color, .8); var gl := Kit.col("35607a", .95); var ink := Kit.col(City.INK, .4)
 	k.box(Vector3(0, .62, 0), Vector3(3.3, .74, 1.62), pc, .32, 4); k.box(Vector3(-.15, 1.18, 0), Vector3(2.0, .8, 1.42), pc, .3, 4, Basis.IDENTITY, Vector2(.78, .86))
@@ -27,6 +28,7 @@ static func make(color: String, kind := "") -> Car:
 			var w := Kit.new(); w.cyl(Vector3(0, 0, -.12), .36, .24, ink, 16, Basis(Vector3.RIGHT, PI / 2), .08); w.cyl(Vector3(0, 0, .1 if z > 0 else -.14), .17, .05, Kit.col(City.CREAM, .7), 6, Basis(Vector3.RIGHT, PI / 2)); var n := w.node(); n.position = Vector3(x, .36, z); c.add_child(n); c.wheels.append(n)
 	return c
 func _process(dt: float) -> void:
+	if gelenkt: return
 	speed = move_toward(speed, want, dt * (9 if want < speed else 6)); position.x += speed * dir * dt; rotation.y = 0.0 if dir > 0 else PI; _t += dt
 	for w in wheels: w.rotation.z -= speed * dt / .36
 	hull.position.y = sin(_t * 22) * .012 * (1 if want > 0 else 0); hull.rotation.z = lerpf(hull.rotation.z, (want - speed) * .012, .1)

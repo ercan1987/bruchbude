@@ -97,7 +97,7 @@ func _ready() -> void:
 	for e: Array in [["klebeband", -19, -7, .8], ["stift2", 19, -9, .5], ["schere", 20, 9, -.5], ["kleber", -17, 7, 0.0]]: var q := Kit.stueck(Kram.netz(e[0])); q.position = Vector3(e[1], -.9, e[2]); q.rotation.y = e[3]; add_child(q)
 	add_child(Kit.stueck(Kit.lager("bude_platz", platz))); add_child(Kit.stueck(Kit.lager("bude_huette", huette)))
 	for i: String in Kasse.teile: teile[i] = ausbau(i); add_child(teile[i])
-	_troph(); held = Figure.make(Game.HERO); held.position = HELD_WEG[0]; add_child(held); wagen = Car.make("e8574a", "flucht"); wagen.set_process(false); wagen.position = Vector3(6.8, .06, 5.4); wagen.rotation.y = PI + .1; add_child(wagen)
+	_troph(); held = Figure.make(Game.HERO); held.position = HELD_WEG[0]; add_child(held); wagen = Car.make("e8574a", "flucht"); wagen.gelenkt = true; wagen.position = Vector3(6.8, .06, 5.4); wagen.rotation.y = PI + .1; add_child(wagen)
 	if Kasse.hat("rudi"): _rudi()
 	modus = "bilanz" if bilanz.size() else "wahl"; if bilanz.size() and not test(): wagen.position.x = 26; zug = 1.0; _regen = clampi(int(bilanz.summe) / 1500, 6, 40)
 	Sfx.song("bude"); _bild(9)

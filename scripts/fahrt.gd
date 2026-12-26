@@ -75,7 +75,7 @@ func _boden() -> void:
 	for i in 6: var n := Kit.stueck(m); n.position.z = -i * 30.0 + 30; add_child(n); strasse.append(n)
 
 func _wagen() -> void:
-	wagen = Car.make("e8574a", "flucht"); wagen.set_process(false); wagen.rotation.y = PI / 2; auto.add_child(wagen); add_child(auto)
+	wagen = Car.make("e8574a", "flucht"); wagen.gelenkt = true; wagen.rotation.y = PI / 2; auto.add_child(wagen); add_child(auto)
 	for i in voll: var n := Beute.stueck("sack"); n.position = Vector3([-.38, .38, -.38, .38, 0.0, 0.0][i], [1.86, 1.86, 1.86, 1.86, 2.4, 2.4][i], [-.1, -.1, .62, .62, .1, .7][i]); n.scale = Vector3.ONE * .95; auto.add_child(n); ladung.append(n)
 	var t0 := Beute.stueck(w.beute); t0.position = Vector3(0, 1.0, 1.75); t0.scale = Vector3.ONE * .9; auto.add_child(t0)
 	for i in mini(int(d.get("pinguine", 0)), 3): var p := Pinguin.stueck(); p.scale = Vector3.ONE * .8; p.position = Vector3(-.6 + i * .6, 1.75, -.7); auto.add_child(p); ladung[0].set_meta("p", true)
@@ -146,7 +146,7 @@ func _erscheint(o: Dictionary) -> void:
 	var n: Node3D
 	match str(o.art):
 		"muenze": n = Kit.stueck(muenze(), false); n.scale = Vector3.ONE * (2.4 if d.dreh == "riesig" else 1.55)
-		"auto": n = Node3D.new(); var c := Car.make(o.farbe); c.set_process(false); c.rotation.y = PI / 2 if o.v > 0 else -PI / 2; n.add_child(c)
+		"auto": n = Node3D.new(); var c := Car.make(o.farbe); c.gelenkt = true; c.rotation.y = PI / 2 if o.v > 0 else -PI / 2; n.add_child(c)
 		"pfuetze": n = Kit.stueck(Kit.lager("pf_" + str(w.pfuetze), func(k: Kit) -> void: k.lathe(Vector3.ZERO, [[0, .1], [1.75, .1], [1.8, .12], [1.7, .15], [0, .15]], Kit.col(w.pfuetze, .95), 18); for i in 5: k.lathe(Vector3(cos(i * 1.4) * 1.7, 0, sin(i * 1.4) * 1.7), [[0, .1], [.55 + (i % 3) * .14, .1], [.5 + (i % 3) * .14, .145], [0, .145]], Kit.col(w.pfuetze, .95), 12)), false)
 		"seife": n = Kit.stueck(Kram.netz("seife")); n.scale = Vector3.ONE * 1.3
 		"sack": n = Beute.stueck("sack"); n.scale = Vector3.ONE * 1.7
@@ -156,7 +156,7 @@ func _erscheint(o: Dictionary) -> void:
 	n.position = Vector3(o.x, o.y + (.75 if o.art == "muenze" else 0.0), -o.s); n.rotation.y = o.get("rot", 0.0) + o.get("dreh", 0.0); add_child(n); o.node = n; dinge.append(o)
 
 func _streife() -> void:
-	var n := Node3D.new(); var c := Car.make(City.CREAM, "polizei"); c.set_process(false); c.rotation.y = PI / 2; n.add_child(c); _kopien.append((c.lamp as MeshInstance3D).material_override); add_child(n)
+	var n := Node3D.new(); var c := Car.make(City.CREAM, "polizei"); c.gelenkt = true; c.rotation.y = PI / 2; n.add_child(c); _kopien.append((c.lamp as MeshInstance3D).material_override); add_child(n)
 	var q := x + (3.4 if x < 0 else -3.4); cops.append({"node": n, "car": c, "s": s - 20.0, "x": q, "vx": 0.0, "y": 0.0, "st": "holt", "t": randf_range(.2, .8), "seite": signf(q - x)}); if cops.size() == 1: hud.say("Polizei! Abdrängen oder Seife werfen.", 2.6)
 
 # ---------- Eingabe ----------
