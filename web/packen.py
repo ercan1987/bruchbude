@@ -38,6 +38,9 @@ def main():
             p = q.relative_to(R).as_posix(); f[p] = q.read_bytes(); src = q.read_text()
             c = re.search(r"^class_name (\w+)", src, re.M); e = re.search(r"^extends (\w+)", src, re.M)
             if q.suffix == ".gd" and c: classes.append((c[1], e[1], p))
+    for q in sorted((R / "assets/sfx").glob("*.ogg")):   # neue Musik, die Godot noch nie importiert hat
+        p = q.relative_to(R).as_posix()
+        if p + ".import" not in f: f[p] = q.read_bytes()
     f[".godot/global_script_class_cache.cfg"] = ("list=[" + ", ".join('{\n"base": &"%s",\n"class": &"%s",\n"icon": "",\n"is_abstract": false,\n"is_tool": false,\n"language": &"GDScript",\n"path": "res://%s"\n}' % (e, c, p) for c, e, p in sorted(classes)) + "]\n").encode()
     to = D
     if test:

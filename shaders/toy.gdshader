@@ -9,11 +9,16 @@ uniform float g_spec = 0.35;
 uniform float glow = 0.0;
 uniform vec3 g_amb = vec3(1.0);      // Lichtstimmung des Ortes, zum Beispiel Nacht
 uniform vec4 tint : source_color = vec4(1.0);
+uniform vec3 g_biege = vec3(0.0);     // nur Fahrt: Kurve, Gefälle, Bezugspunkt z
 varying vec3 wp;
 varying vec3 wn;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	if (g_biege.y != 0.0) {
+		float d = max(0.0, g_biege.z - wp.z); vec3 o = vec3(g_biege.x, -g_biege.y, 0.0) * d * d;
+		VERTEX += (o * mat3(MODEL_MATRIX)) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
+	}
 }
 void fragment() {
 	vec3 n = normalize(wn);

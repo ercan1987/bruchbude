@@ -62,3 +62,38 @@ def song(bpm, bars, hot):
                 for n in (62, 65, 69): put(a, horn(m(n + (5 if k % 4 == 1 else 0))), z + s * b)
     a[:len(a) - L] += a[L:]; return a[:L]
 save("schleichen", song(104, 8, False), True, .6); save("jagd", song(156, 8, True), True, .6)
+# ---------- Fahrt: schnelles Blech mit Offbeat. Bude: gemütliches Zupfen und Pfeifen ----------
+def snare(): t = T(.18); return (bp(rng.normal(size=len(t)), 700, 6500) * env(t, .001, .05) + sine(190, t) * env(t, .001, .04) * .6) * 1.5
+def chop(f, d=.11): t = T(d); return lp(np.sign(sine(f, t)) * .6 + sine(f * 2, t), 2600) * env(t, .003, .05) * .5
+def brass(f, d): t = T(d); return lp(np.sign(sine(f * (1 + .004 * np.sin(2 * np.pi * 5.5 * t)), t)) + .6 * np.sign(sine(f * .5, t)), 2300) * np.minimum(1, t / .015) * np.minimum(1, np.maximum(0, d - t) / .05) * .42
+def pfeife(f, d): t = T(d); return (sine(f * (1 + .006 * np.sin(2 * np.pi * 5 * t) * np.minimum(1, t / .2)), t) + bp(rng.normal(size=len(t)), f * .9, f * 1.1) * .25) * np.minimum(1, t / .04) * np.minimum(1, np.maximum(0, d - t) / .08)
+def zupf(f, d=.9): t = T(d); return (sine(f, t) + .5 * sine(2 * f, t) * np.exp(-t * 6) + .25 * sine(3 * f, t) * np.exp(-t * 10)) * env(t, .003, .2)
+def rund(a, L): a[:len(a) - L] += a[L:]; return a[:L]
+def fahrt(bpm=174):
+    b = 60 / bpm; C = [("d", 38, (62, 65, 69)), ("d", 38, (62, 65, 69)), ("g", 43, (62, 67, 70)), ("a", 45, (61, 64, 69)), ("d", 38, (62, 65, 69)), ("f", 41, (60, 65, 69)), ("g", 43, (62, 67, 70)), ("a", 45, (61, 64, 67))] * 2
+    M = [[(0, 74, .5), (.5, 74, .5), (1, 77, .5), (1.5, 81, 1.2), (3, 79, .5), (3.5, 77, .5)], [(0, 76, .5), (.5, 77, .5), (1, 74, 1.5), (3, 69, .9)], [(0, 70, .5), (.5, 74, .5), (1, 79, 1.0), (2.5, 77, .5), (3, 74, .9)], [(0, 73, .5), (.5, 76, .5), (1, 81, 2.2)],
+         [(0, 81, .5), (.5, 81, .5), (1, 77, .5), (1.5, 74, 1.2), (3, 77, .5), (3.5, 79, .5)], [(0, 81, 1.0), (1, 84, .5), (1.5, 81, 1.0), (3, 77, .9)], [(0, 82, .5), (.5, 81, .5), (1, 79, .5), (1.5, 77, .5), (2, 76, .5), (2.5, 74, .5), (3, 73, .9)], [(0, 74, 1.0), (1.5, 69, .5), (2, 74, 1.6)]]
+    L = int(R * b * 4 * len(C)); a = np.zeros(L + R * 2)
+    for k, (_, w, ch) in enumerate(C):
+        z = k * 4 * b
+        for i in range(8): put(a, bass(m(w + (0, 0, 7, 7, 12, 12, 7, 5)[i]), .3) * .85, z + i * b / 2)
+        for i in range(4):
+            put(a, kick() * (1 if i % 2 == 0 else .45), z + i * b); put(a, hat() * .3, z + i * b); put(a, hat() * .22, z + (i + .5) * b)
+            if i % 2: put(a, snare() * .55, z + i * b)
+            for n in ch: put(a, chop(m(n)) * .7, z + (i + .5) * b)
+        if k % 8 == 7: [put(a, snare() * (.25 + .1 * i), z + (2.5 + i * .25) * b) for i in range(6)]
+        for s, n, d in M[k % 8]:
+            put(a, brass(m(n), d * b * .92) * (.75 if k < 8 else .55), z + s * b)
+            if k >= 8: put(a, vib(m(n + 12)) * .2, z + s * b); put(a, brass(m(n - (5 if n % 12 in (2, 9) else 4)), d * b * .92) * .35, z + s * b)
+    return rund(a, L)
+def bude(bpm=98):
+    b = 60 / bpm; C = [(48, (60, 64, 67, 72)), (45, (57, 60, 64, 69)), (41, (57, 60, 65, 69)), (43, (55, 59, 62, 67))] * 2 + [(41, (57, 60, 65, 69)), (43, (55, 59, 62, 67)), (48, (60, 64, 67, 72)), (43, (55, 59, 62, 65))]
+    M = {0: [(0, 79, 1), (1, 76, .5), (1.5, 79, .5), (2, 84, 1.8)], 1: [(0, 83, .5), (.5, 81, .5), (1, 79, 1), (2, 76, 1.8)], 2: [(0, 77, 1), (1, 76, .5), (1.5, 77, .5), (2, 81, 1.8)], 3: [(0, 79, 2.6)], 6: [(0, 81, 1), (1, 79, .5), (1.5, 77, .5), (2, 76, 1), (3, 77, .8)], 7: [(0, 74, 2.4)], 8: [(0, 81, 1), (1, 81, .5), (1.5, 79, .5), (2, 77, 1.8)], 9: [(0, 83, 1), (1, 81, .5), (1.5, 79, .5), (2, 86, 1.8)], 10: [(0, 84, 2.8)]}
+    L = int(R * b * 4 * len(C)); a = np.zeros(L + R * 2)
+    for k, (w, ch) in enumerate(C):
+        z = k * 4 * b; put(a, bass(m(w), .6) * .8, z); put(a, bass(m(w + 7), .5) * .6, z + 2 * b)
+        for i, j in enumerate((0, 2, 1, 3, 2, 1, 3, 2)): put(a, zupf(m(ch[j])) * (.42 if i % 2 == 0 else .3), z + (i // 2 + (.62 if i % 2 else 0)) * b)
+        for i in range(4): put(a, hat() * .14, z + (i + .62) * b); put(a, snap() * .3, z + i * b) if i % 2 else None
+        for s, n, d in M.get(k, []): put(a, pfeife(m(n), d * b * .95) * .3, z + s * b)
+    return rund(a, L)
+save("fahrt", fahrt(), True, .62); save("bude", bude(), True, .55)

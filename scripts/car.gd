@@ -1,7 +1,6 @@
 class_name Car
 extends Node3D
 ## Knubbelauto. Fährt entlang X
-var g: Game
 var speed := 0.0
 var want := 0.0
 var dir := 1.0

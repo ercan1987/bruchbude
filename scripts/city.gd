@@ -45,6 +45,8 @@ var linse_aus := 0.0              # so lange sind die Kameras blind
 var dinge: Array[Dictionary] = [] # alles, was man benutzen kann
 var tore := {}                    # Türen: Name -> {node, a, b, dreh}
 var hunde: Array = []             # [Platz, Hütte, Runde]
+var pinguine: Array = []          # Plätze
+var strauss: Array = []           # [Nest, Gehege]
 var polizei := [12.0, 34.0, 60.0, 90.0] # Sekunden nach dem Alarm
 var auftakt := "Schleich zur Hintertür, hinter dem Café."
 var stern2 := "Alles mitgenommen"
@@ -55,6 +57,7 @@ var amb := Color.WHITE            # Lichtstimmung
 var sonne := Color("fff0d2")
 var himmel := Color("1c5f55")
 var eltern: Node3D                # Wände hängen hieran, sonst am Ort selbst
+var extra := true                 # zufällige Zusatzbeute hinlegen
 var flach := false                # keine weichen Schatten eintragen (für Bewegliches)
 var kappe := {CREAM: TEAL}        # Farbe der Mauerkrone je Wandfarbe
 func _bau() -> void: pass
@@ -62,8 +65,16 @@ func ziel() -> String: return "Hol die Beute"
 func hinweis() -> String: return ""
 func drittes() -> bool: return not g.alarm
 func rechtzeitig() -> bool: return true
+func genommen(_l: Dictionary) -> void: pass
 func tick(_dt: float) -> void: pass
 func schub(_p: Vector3) -> Vector3: return Vector3.ZERO
+## Rutschige Stelle? Am Glatteistag überall
+func glatt(p: Vector3) -> bool: return g.dreh == "eis" or eisig(p)
+func eisig(_p: Vector3) -> bool: return false
+## Zufällige freie Stelle in einem Bereich, vom Start aus erreichbar
+func platz(r: Rect2, versuche := 30) -> Vector3:
+	for i in versuche: var p := Vector3(randf_range(r.position.x, r.end.x), 0, randf_range(r.position.y, r.end.y)); if not blocked(p) and not blocked(p + Vector3(.5, 0, 0)) and not blocked(p - Vector3(.5, 0, 0)) and not blocked(p + Vector3(0, 0, .5)) and not blocked(p - Vector3(0, 0, .5)): return p
+	return Vector3(-1, 0, 0)
 func verboten(p: Vector3) -> bool:
 	for r in forbid: if r.has_point(Vector2(p.x, p.z)): return true
 	return false

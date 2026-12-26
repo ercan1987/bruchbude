@@ -24,6 +24,7 @@ var _bell := 0.0
 var _lost := 0.0
 var _t := randf() * 9
 var _n := 0
+var stoss := Vector3.ZERO
 
 func _ready() -> void:
 	var c1 := Kit.col(["8a5a3c", "e9e2d4"][nr % 2], .25); var c2 := Kit.col(["e9d2ae", "3a3f4c"][nr % 2], .25); var ink := Kit.col("22262f", .7)
@@ -48,7 +49,8 @@ func _lass() -> void:
 	var l := g.loot[loot]; l.node.reparent(g); l.node.position = Vector3(position.x, 0, position.z); l.node.rotation = Vector3.ZERO; l.node.scale = Vector3.ONE; l.at = l.node.position; l.erase("mine"); l.cool = .4; loot = -1
 
 func riecht() -> bool:
-	var l := position.distance_to(g.me.position); return l < reach and g.city.verboten(g.me.position) and (l < 1.4 or g.city.sees(position, g.me.position))
+	var l := position.distance_to(g.me.position); return l < reach and g.flug < 0 and g.city.verboten(g.me.position) and (l < 1.4 or g.city.sees(position, g.me.position))
+func umwerfen(v: Vector3) -> void: _lass(); state = "satt"; wait = 6; way.clear(); stoss = v; Sfx.play("wuff", 2, 1.7)
 func _wurst() -> Dictionary:
 	for d in g.ducks: if d.has("wurst") and position.distance_to(d.node.position) < 11: return d
 	return {}
@@ -56,6 +58,9 @@ func _wurst() -> Dictionary:
 func _process(dt: float) -> void:
 	dt = minf(dt, .05); _t += dt
 	if g.state != "spiel": ring.visible = false; _pose(0, dt); return
+	if stoss.length() > .3:
+		var q := position + stoss * dt; if not g.city.blocked(q): position = q
+		look += dt * 14; stoss = stoss.move_toward(Vector3.ZERO, dt * 7); _pose(2, dt); return
 	var sp := 0.0; _re -= dt; _bell -= dt; var see := riecht(); var w := _wurst()
 	if w.size() and state in ["runde", "jagd"]: state = "wurst"; sus = 0; _go(w.node.position); Sfx.play("wuff", 0, 1.5)
 	match state:

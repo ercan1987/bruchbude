@@ -1,4 +1,4 @@
-extends "res://tests/bruch.gd"
+extends "res://tests/hilfe.gd"
 ## Titel, Kopfzeile und Ende in der gewählten Bildgröße
 func _ready() -> void:
 	await wait(.1); Game.best = {0: [2, 18000], 1: [3, 44000]}; Game.nr = 2; await neu(); await wait(2.5); await snap("t_titel")

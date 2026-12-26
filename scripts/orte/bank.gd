@@ -5,7 +5,7 @@ var rad: Node3D                   # Tresortür
 
 func _init() -> void:
 	haus = Rect2(14, 6, 16, 12); mitte = Vector3(22, 0, 12); pfeil = Vector3(22, 6, 15); forbid = [Rect2(14.5, 6, 15, 5.7)]
-	werkzeug = {"dyn": 2, "wand": 3, "ente": 2}; stern2 = "Ganzer Tresor leer"; tipps = ["Die Ente lockt Wachen weg.", "Von hinten kannst du Wachen einen Sack überziehen.", "Die Hintertür ist im Hof, hinter dem Café."]
+	werkzeug = {"dyn": 2, "seife": 2, "ente": 2, "wand": 2}; stern2 = "Ganzer Tresor leer"; tipps = ["Die Ente lockt Wachen weg.", "Von hinten kannst du Wachen einen Sack überziehen.", "Die Hintertür ist im Hof, hinter dem Café."]
 	runden = [[Vector3(17, 0, 13.9), Vector3(21.5, 0, 14), Vector3(21.5, 0, 8.3), Vector3(21.5, 0, 14), Vector3(27, 0, 15.6), Vector3(22, 0, 16.6)], [Vector3(24, 0, 20.2), Vector3(31.8, 0, 20.2), Vector3(31.8, 0, 7.6), Vector3(31.8, 0, 20.2), Vector3(16, 0, 20.2)]]
 	beute = [["sack", 24.9, 8.0, 2000], ["sack", 25.7, 8.3, 2000], ["sack", 24.9, 9.9, 2000], ["sack", 25.8, 9.8, 2000], ["gold", 27.0, 8.1, 5000], ["gold", 27.0, 9.8, 5000], ["sack", 27.9, 8.2, 2000], ["sack", 28.0, 9.8, 2000], ["stein", 28.7, 9.0, 12000]]
 

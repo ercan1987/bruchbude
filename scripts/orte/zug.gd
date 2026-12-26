@@ -12,8 +12,9 @@ var _da := false
 var _rauch := 0.0
 
 func _init() -> void:
+	extra = false
 	haus = Rect2(8, 4, 25.5, 3.5); mitte = Vector3(20.75, 0, 5.75); wh = 2.3; pfeil = Vector3(20.75, 4, 6); forbid = [Rect2(7.5, 3.4, 27, 4.3)]
-	start = Vector3(12.2, 0, 20.4); auto = Vector3(9, 0, 22); werkzeug = {"dyn": 4, "wand": 3, "ente": 1}; amb = Color(1.0, .93, .86); sonne = Color("ffd29a"); himmel = Color("6b4a3f")
+	start = Vector3(12.2, 0, 20.4); auto = Vector3(9, 0, 22); werkzeug = {"dyn": 4, "wand": 2, "seife": 2}; amb = Color(1.0, .93, .86); sonne = Color("ffd29a"); himmel = Color("6b4a3f")
 	laub = ["d9793a", "b0402e"]; kappe = {RED: CREAM, TEAL: CREAM, "3f77c4": CREAM}; stern2 = "Ganzer Zug leer"; auftakt = "Leg Dynamit an die Waggons!"; polizei = [26.0, 50.0, 74.0, 100.0]; stern3 = "Weg, bevor der Zug fährt"
 	tipps = ["Dynamit an den Waggon, dann ein paar Schritte weg.", "Lieber zweimal laufen als den Zug verpassen.", "Eine Wand hält die Polizei auf."]
 	runden = [[Vector3(12, 0, 9.4), Vector3(24, 0, 9.4)], [Vector3(34, 0, 10), Vector3(22.4, 0, 12.6), Vector3(22.4, 0, 9.6)]]

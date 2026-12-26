@@ -1,4 +1,4 @@
-extends "res://tests/bruch.gd"
+extends "res://tests/hilfe.gd"
 ## Bilder von jedem Ort: Übersicht, aufgeklappt, nah. Mit Zahl nur einen: `fotos 640x360 2`
 func _ready() -> void:
 	await wait(.1); var nur := -1

@@ -6,7 +6,7 @@ const INNEN := "8f6a9c"
 
 func _init() -> void:
 	haus = Rect2(15, 2, 15, 9); mitte = Vector3(22.5, 0, 6.5); pfeil = Vector3(6.2, 1.8, 8.75); auftakt = "Links in der Hecke ist ein Loch."; forbid = [Rect2(6.5, -.6, 31, 18.6)]
-	start = Vector3(6.6, 0, 20.4); auto = Vector3(10, 0, 22); werkzeug = {"wurst": 4, "ente": 2, "wand": 2}; kappe = {WAND: "3b4a86", INNEN: PLUM}
+	start = Vector3(6.6, 0, 20.4); auto = Vector3(10, 0, 22); werkzeug = {"wurst": 4, "seife": 2, "ente": 2}; kappe = {WAND: "3b4a86", INNEN: PLUM}
 	amb = Color(.50, .56, .92); sonne = Color("8fa4ff"); himmel = Color("12253a"); stern2 = "Villa leer geräumt"
 	tipps = ["Wirf den Hunden eine Wurst hin.", "Links in der Hecke ist ein Loch.", "Geklaute Beute liegt in der Hundehütte."]
 	runden = [[Vector3(24, 0, 12), Vector3(33.5, 0, 12), Vector3(33.5, 0, 1), Vector3(12.8, 0, 1), Vector3(13, 0, 11.8)], [Vector3(20, 0, 8.6), Vector3(17, 0, 5), Vector3(24.6, 0, 5), Vector3(28, 0, 5)]]

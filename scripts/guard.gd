@@ -19,6 +19,9 @@ var cone := MeshInstance3D.new()
 var _re := 0.0
 var _lost := 0.0
 var _n := randi() % 2
+var stoss := Vector3.ZERO
+var steig := 0.0
+var _nick := randf_range(4, 14)   # Nachtschicht: bis zum nächsten Nickerchen
 
 func _ready() -> void:
 	fig = Figure.make({"coat": "3f77c4", "belt": City.CREAM, "hat": "helm", "hatc": City.CREAM, "bart": "2a2a2a" if randf() < .5 else "b8703c", "nose": randf_range(.9, 1.4), "fat": randf_range(.9, 1.15)} if cop else g.city.wache if g.city.wache.size() else {"coat": "6b4a7a", "belt": "2a2a35", "hat": "kappe", "hatc": City.PLUM, "bart": "6b4030", "fat": 1.18, "nose": 1.15})
@@ -38,7 +41,20 @@ func stun(s: float, bag := false) -> void:
 		var k := Kit.new(); k.lathe(Vector3.ZERO, [[.4, 0], [.43, .1], [.42, .5], [.3, .72], [.1, .78], [.16, .92], [0, .9]], Kit.col("c9a36a", .1), 14); k.lathe(Vector3.ZERO, [[.14, .74], [.17, .77], [.14, .8]], Kit.col(City.RED), 12)
 		fig.bagged = k.node(); fig.bagged.position = Vector3(0, .92, 0); fig.body.add_child(fig.bagged)
 
+## Durch die Luft fliegen lassen: Rempler, Seife, Knall. Wer rutscht, reißt andere mit
+func umwerfen(v: Vector3, s := 4.0, hoch := 4.0) -> void: stun(maxf(s, dizzy)); stoss = Vector3(v.x, 0, v.z); steig = hoch; fig.position.y = maxf(fig.position.y, .01)
+func _stossen(dt: float) -> void:
+	if fig.position.y > 0 or steig > 0: steig -= 18 * dt; fig.position.y = maxf(0, fig.position.y + steig * dt); fig.drall = 9.0 if fig.position.y > 0 else 0.0; if fig.position.y == 0: steig = 0; g.puff(position, 2)
+	if stoss.length() < .3: return
+	var n := position + stoss * dt
+	if g.city.blocked(n + stoss.normalized() * .25): stoss *= -.35
+	else: position = n
+	if stoss.length() > 2.2:
+		for x in g.guards: if x != self and x.awake() and x.position.distance_to(position) < 1.0: x.umwerfen(stoss * .85, 5); g.frech("Strike!", 700, x.position); Sfx.play("kegel", 2)
+	stoss = stoss.move_toward(Vector3.ZERO, dt * (3.0 if g.city.glatt(position) else 7.5))
+
 func sees_player() -> bool:
+	if g.unsichtbar(): return false
 	var d := g.me.position - position; d.y = 0; var l := d.length()
 	if l > reach or not awake(): return false
 	if l > .9 and absf(angle_difference(look, atan2(d.x, d.z))) > fov * .5: return false
@@ -48,6 +64,10 @@ func _process(dt: float) -> void:
 	if g.state != "spiel": fig.speed = 0; cone.visible = false; return
 	dt = minf(dt, .05); var sp := 0.0
 	var sb := g.city.schub(position) * dt; if sb != Vector3.ZERO and not g.city.blocked(position + sb + sb.normalized() * .24): position += sb
+	_stossen(dt)
+	if g.dreh == "muede" and not cop and state == "runde":
+		_nick -= dt
+		if _nick <= 0: _nick = randf_range(9, 17); stun(randf_range(4, 7))
 	if dizzy > 0:
 		dizzy -= dt
 		if dizzy <= 0:
@@ -57,7 +77,7 @@ func _process(dt: float) -> void:
 	else:
 		var see := sees_player()
 		if see and (g.alarm or g.shady()):
-			var l := position.distance_to(g.me.position); sus += dt * lerpf(3.2, .95, l / reach) * (3.0 if g.alarm else 1.0)
+			var l := position.distance_to(g.me.position); sus += dt * lerpf(3.2, .95, l / reach) * (3.0 if g.alarm else 1.0) * (.35 if g.tarn > 0 else 1.0)
 			if sus > .25 and sus - dt * 3.3 <= .25: Sfx.play("hm", -6)
 			if sus >= 1 and state != "jagd": state = "jagd"; Sfx.play("pfiff"); g.raise(cop, position)
 			if g.alarm: g.last_seen = g.me.position; g.seen = .6
@@ -70,6 +90,7 @@ func _process(dt: float) -> void:
 					if wait <= 0 and route.size(): ri = (ri + 1) % route.size(); wait = .9; _go(route[ri])
 				else: sp = 1.65 if sus < .2 else .0
 				if sus >= .2 and see: _face(g.me.position, dt)
+			"starr": wait -= dt; if wait <= 0: state = "runde"
 			"hin":
 				if way.is_empty():
 					wait -= dt; look += sin(g.t * 2.3) * dt * 2
@@ -79,13 +100,14 @@ func _process(dt: float) -> void:
 				_re -= dt; _lost = 0.0 if see else _lost + dt
 				if see or g.seen > 0:
 					if _re <= 0 and _wall().is_empty(): _go(g.me.position if see else g.last_seen)
+				elif g.unsichtbar() and way.is_empty(): look += sin(g.t * 5 + position.x) * dt * 4
 				elif way.is_empty():
 					# Spur verloren: in der Nähe suchen
 					look += sin(g.t * 3 + position.x) * dt * 2.4; wait -= dt
 					if wait <= 0: wait = randf_range(.6, 1.6); _go(g.last_seen + Vector3(randf_range(-7, 7), 0, randf_range(-6, 6)))
 				sp = 3.05 if cop else 2.8
 		if sp > 0 and way.size(): sp = _walk(sp, dt)
-		if state == "jagd" and position.distance_to(g.me.position) < .85 and see: g.grab(dt)
+		if state == "jagd" and position.distance_to(g.me.position) < .85 and see and g.hecht <= 0: g.grab(dt)
 	fig.speed = sp; fig.hurry = state == "jagd"; fig.face = look; _n += 1
 	if _n % 2 == 0: _cone()
 

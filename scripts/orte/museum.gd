@@ -10,7 +10,7 @@ var _t := 0.0
 
 func _init() -> void:
 	haus = Rect2(10, 3, 24, 15); mitte = Vector3(22, 0, 10.5); pfeil = Vector3(22, 5, 17); forbid = [Rect2(10.5, 3.5, 23, 8.2)]
-	auftakt = "Durch die Halle darfst du spazieren. Dahinter nicht."; start = Vector3(6.8, 0, 20.2); auto = Vector3(8, 0, 22); werkzeug = {"dyn": 1, "wand": 2, "ente": 3}; kappe = {WAND: "b0506e", INNEN: PLUM}
+	auftakt = "Durch die Halle darfst du spazieren. Dahinter nicht."; start = Vector3(6.8, 0, 20.2); auto = Vector3(8, 0, 22); werkzeug = {"dyn": 1, "seife": 2, "ente": 3}; kappe = {WAND: "b0506e", INNEN: PLUM}
 	stern2 = "Alle Schätze mitgenommen"; tipps = ["Im Büro kannst du den Strom für die Laser abstellen.", "Durch die Halle darfst du einfach spazieren.", "Die Nase ist schwer. Nimm sie zuletzt."]
 	runden = [[Vector3(13, 0, 14.6), Vector3(31, 0, 13.4), Vector3(22, 0, 16.6)], [Vector3(30.5, 0, 13.4), Vector3(30.5, 0, 8.5), Vector3(30.5, 0, 13.4), Vector3(13.8, 0, 13.4), Vector3(13.8, 0, 8), Vector3(13.8, 0, 13.4)]]
 	wache = {"coat": "54616e", "belt": "2a2a35", "hat": "kappe", "hatc": "b0506e", "bart": "d9d3c8", "fat": 1.05, "nose": 1.5}

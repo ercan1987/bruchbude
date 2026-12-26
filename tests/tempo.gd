@@ -1,17 +1,8 @@
-extends "res://tests/bruch.gd"
+extends "res://tests/hilfe.gd"
 ## Ein Testspieler geht durch die neuen Orte. Ohne 3D-Bild und mit dreifachem Tempo. Mit Zahl nur einen Ort: `tempo 320x180 3`
-func blind(b: bool) -> void: get_viewport().disable_3d = b; Engine.time_scale = 3.0 if b else 1.0
-func bild(n: String) -> void: blind(false); g.hud.visible = true; await wait(.3); await snap(n); blind(true)
 func ruhe(p: Vector3, r: float, s := 30.0) -> void:
 	var e := g.clock + s
 	while g.clock < e and g.state == "spiel" and not g.guards.all(func(x: Guard) -> bool: return x.position.distance_to(p) > r): await get_tree().process_frame
-func warte(f: Callable, s := 20.0) -> bool:
-	var e := g.clock + s
-	while g.clock < e and g.state == "spiel": if f.call(): return true
-	else: await get_tree().process_frame
-	return false
-func los(i: int) -> void: Game.nr = i; await neu(); g.start(); blind(true); await wait(.2)
-func weg_mit(n: Array) -> void: for i: int in n: g.guards[i].stun(999)
 func heim() -> void:
 	await hin(g.city.auto + Vector3(0, 0, -2), 25); await wait(1.6); ok(g.trunk > 0 and g.bag.is_empty(), "Beute im Auto %d" % g.trunk)
 func ende(n: String) -> void:

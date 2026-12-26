@@ -15,7 +15,7 @@ var _t := 0.0
 
 func _init() -> void:
 	haus = Rect2(8, 2, 28, 16); mitte = Vector3(22, 0, 10); pfeil = Vector3(29.75, 3.2, 18); auftakt = "Goldkekse vom Band schnappen. Achtung, Stempel!"; forbid = [Rect2(8.5, 2.5, 27, 15)]
-	start = Vector3(4.6, 0, 20.2); auto = Vector3(5, 0, 22); werkzeug = {"dyn": 1, "wand": 2, "ente": 3}; kappe = {WAND: "8a4a2c", INNEN: "6e3b25"}
+	start = Vector3(4.6, 0, 20.2); auto = Vector3(5, 0, 22); werkzeug = {"dyn": 1, "seife": 2, "ente": 3}; kappe = {WAND: "8a4a2c", INNEN: "6e3b25"}
 	sonne = Color("ffe6bd"); himmel = Color("5a4a3a"); stern2 = "Alle Goldkekse und das Rezept"
 	tipps = ["Mit dem Not-Aus stehen die Bänder still.", "Das Band links fährt dich direkt nach draußen.", "Lock die Wachen mit der Ente unter einen Stempel."]
 	runden = [[Vector3(31, 0, 15.8), Vector3(11, 0, 15.8), Vector3(10.6, 0, 9), Vector3(11, 0, 15.8)], [Vector3(12, 0, 3.4), Vector3(32.6, 0, 3.5), Vector3(33, 0, 13.6), Vector3(32.6, 0, 3.5)]]
