@@ -28,7 +28,7 @@ func _process(dt: float) -> void:
 	if state == "stand":
 		_wart -= dt; if _wart <= 0: _wart = randf_range(1, 4); var q := _heim + Vector3(randf_range(-1.6, 1.6), 0, randf_range(-1.4, 1.4)); if not g.city.blocked(q) and g.city.clear(position, q): _ziel = q
 		sp = _geh(_ziel, .8, dt, .15)
-		if g.near(position, 1.15) and g.flug < 0 and g.city.clear(position, g.me.position):
+		if g.near(position, 1.15) and g.flug < 0 and g.city.greifbar(g.me.position, position):
 			state = "mit"; platz = 0; for x in g.pingu: if x != self and x.state == "mit": platz += 1
 			if platz == 0: spur = PackedVector3Array([position, g.me.position])
 			Sfx.play("noot", 0, randf_range(.95, 1.25)); g.hud.pop(position + Vector3(0, .6, 0), "Komm mit!"); if platz == 0: g.hud.say("Der Pinguin läuft dir nach. Ab zum Auto!")
@@ -37,11 +37,11 @@ func _process(dt: float) -> void:
 		var i := maxi(0, spur.size() - 1 - (platz + 1) * 4); var z: Vector3 = spur[i] if spur.size() else g.me.position; z.y = 0
 		var weit := position.distance_to(z); sp = _geh(z, clampf(weit * 3.2, 0, 7.5), dt, .12)
 		if position.distance_to(g.city.auto) < 3.6: _rein()
-	body.rotation.z = sin(_t * 11) * .16 * minf(1, sp); body.position.y = absf(sin(_t * 11)) * .06 * minf(1, sp) * (4 if g.dreh == "mond" else 1); var lieg := 1.25 if sp > 4.6 or (sp > 1 and g.city.glatt(position)) else 0.0
+	body.rotation.z = sin(_t * 11) * .16 * minf(1, sp); body.position.y = absf(sin(_t * 11)) * .06 * minf(1, sp) * (4 if g.dr("mond") else 1); var lieg := 1.25 if sp > 4.6 or (sp > 1 and g.city.glatt(position)) else 0.0
 	body.rotation.x = lerpf(body.rotation.x, lieg, 1 - exp(-9 * dt)); rotation.y = look; if state == "mit" and randf() < dt * .16: Sfx.play("noot", -8, randf_range(.9, 1.4))
 func _geh(z: Vector3, tempo: float, dt: float, nah: float) -> float:
 	var d := z - position; d.y = 0; if d.length() < nah: return 0
 	position += d.normalized() * minf(d.length(), tempo * dt); look = lerp_angle(look, atan2(d.x, d.z), 1 - exp(-10 * dt)); return tempo
 func _rein() -> void:
 	state = "sprung"; for x in g.pingu: if x.state == "mit" and x.platz > platz: x.platz -= 1
-	var b := stueck(); b.position = position; g.add_child(b); visible = false; g.ins_auto(b, worth); state = "auto"; g.frech("Pinguin an Bord!", 200, g.city.auto); Sfx.play("noot", 0, 1.3)
+	var b := stueck(); b.position = position; g.add_child(b); visible = false; state = "auto"; g.ins_auto(b, worth); g.frech("Pinguin an Bord!", 200, g.city.auto); Sfx.play("noot", 0, 1.3)

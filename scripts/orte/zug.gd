@@ -112,4 +112,4 @@ func _abfahrt() -> void:
 	fill(Vector2(0, 3), Vector2(44, 8), 0, 0)
 	if im.has_point(Vector2(g.me.position.x, g.me.position.z)): g.me.position.z = 9.4; g.knocked = 1.4; g.way.clear(); g.job = {}; g.puff(g.me.position, 6); Sfx.play("pech", -10, 1.5); g.hud.say("Rausgeflogen!")
 	for x in g.guards: if im.has_point(Vector2(x.position.x, x.position.z)): x.position.z = 9.2; x.stun(3)
-	if g.trunk == 0 and g.bag.is_empty() and g.left() == 0: g.flags["grund"] = "Zug verpasst!"; g.finish(false)
+	if not g.ziel_da() and g.trunk + g.carried() < maxi(1, int(g.plan.ziel.wert)): g.flags["grund"] = "Zug verpasst!"; g.finish(false)

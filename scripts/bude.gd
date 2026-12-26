@@ -1,19 +1,14 @@
 class_name Bude
 extends Buehne
-## Zuhause: die krumme Hütte auf dem Basteltisch. Hier landet die Beute, hier wird ausgebaut, hier sucht man den nächsten Bruch aus
+## Zuhause: die krumme Hütte auf dem Basteltisch. Hier wird die Beute verbaut
 var hud := BudeHud.new()
-var bilanz := {}                  # Ergebnis der letzten Flucht
-var modus := "wahl"               # wahl, ausbau, bilanz
 var teile := {}                   # Ausbau -> Knoten
 var held: Figure
 var rudi: Node3D
 var wagen: Car
 var uhr := 0.0
-var zug := 0.0
 var schau := Vector3(0, 1.5, 0)
 var _nah := 0.0
-var _regen := 0
-var _wort := 0.0
 const HELD_WEG := [Vector3(2.6, 0, 3.6), Vector3(-2.2, 0, 4.2), Vector3(-4.6, 0, 1.8), Vector3(1.0, 0, 4.6)]
 var _hi := 0
 
@@ -99,36 +94,35 @@ func _ready() -> void:
 	for i: String in Kasse.teile: teile[i] = ausbau(i); add_child(teile[i])
 	_troph(); held = Figure.make(Game.HERO); held.position = HELD_WEG[0]; add_child(held); wagen = Car.make("e8574a", "flucht"); wagen.gelenkt = true; wagen.position = Vector3(6.8, .06, 5.4); wagen.rotation.y = PI + .1; add_child(wagen)
 	if Kasse.hat("rudi"): _rudi()
-	modus = "bilanz" if bilanz.size() else "wahl"; if bilanz.size() and not test(): wagen.position.x = 26; zug = 1.0; _regen = clampi(int(bilanz.summe) / 1500, 6, 40)
 	Sfx.song("bude"); _bild(9)
 ## Was man schon heimgebracht hat, steht im Garten
 func _troph() -> void:
 	var p := [Vector3(-3.0, 0, 6.2), Vector3(-4.6, 0, 6.6), Vector3(-6.2, 0, 6.2), Vector3(-7.8, 0, 6.6), Vector3(-9.2, 0, 6.0), Vector3(-10.4, 0, 3.0)]
 	for i in Game.ORTE.size():
-		if Kasse.best.get(i, [0, 0])[0] < 1: continue
+		if not Kasse.ziele.has(i): continue
 		var q := Kit.stueck(Kit.lager("sockel", func(k: Kit) -> void: k.cyl(Vector3.ZERO, .62, .3, Kit.col(City.CREAM, .4), 16); k.cyl(Vector3(0, .3, 0), .5, .1, Kit.col(City.MUST, .8), 16))); q.position = p[i]; add_child(q); var n: Node3D
 		n = Pinguin.stueck() if i == 5 else Beute.stueck(["stein", "nase", "klo", "rezept", "gold", ""][i]); n.position = p[i] + Vector3(0, .4, 0); n.rotation.y = .4; add_child(n)
 func _rudi() -> void: rudi = Kit.stueck(Kit.lager("rudi", Rudi.form)); rudi.position = Vector3(-.6, 0, 5.4); rudi.scale = Vector3.ONE * 1.25; add_child(rudi)
 
 func kaufe(n: String) -> void:
+	var erst := not Kasse.hat(n)
 	if not Kasse.kaufe(n):
-		Sfx.play("klick", 0, .5); hud.wackel = n; hud.wt = .4; if not Kasse.hat(n): hud.say("Dafür fehlen noch %s." % Malen.euro(Kasse.AUSBAU[n][1] - Kasse.geld), 2.4)
-	else:
-		var q := ausbau(n); add_child(q); teile[n] = q; q.scale = Vector3.ONE * .01; var tw := create_tween(); tw.tween_property(q, "scale", Vector3.ONE, .55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); Sfx.play("kasse", 3); Sfx.play("wand", -2); Sfx.play("boing", -4, 1.2); shake = .5; zittern(40)
-		var m: Vector3 = {"schuhe": Vector3(1.7, 4, 0), "sack": Vector3(-6.5, 1.5, 3.6), "seife": Vector3(-4.6, 2, -1.8), "rakete": Vector3(9.4, 1, 1.4), "feder": Vector3(4.6, 1.5, -2.6), "rudi": Vector3(-8.4, 3, -3.2), "garten": Vector3(7.8, 1.5, -3.6), "magnet": Vector3(.6, 5, -2.9), "palast": Vector3(2.9, 4, -4.6)}[n]; puff(m, 10, 1.7); geld(m, 8, 6); hud.say(Kasse.AUSBAU[n][3], 3.2); hud.pop(m + Vector3(0, 2, 0), Kasse.AUSBAU[n][0] + "!"); schau = m
-		if n == "rudi": _rudi()
-		if n == "palast": Sfx.play("sieg"); for i in 5: geld(m + Vector3(0, i, 0), 8, 8)
-func geh(m: String) -> void: modus = m; Sfx.play("klick"); schau = Vector3(0, 1.5, 0); hud.auf = 0
+		Sfx.play("klick", 0, .5); hud.wackel = n; hud.wt = .4; if Kasse.preis(n) > 0: hud.say("Dafür fehlen noch %s." % Malen.euro(Kasse.preis(n) - Kasse.geld), 2.4)
+		return
+	if erst: teile[n] = ausbau(n); add_child(teile[n]); teile[n].scale = Vector3.ONE * .01
+	else: teile[n].scale = Vector3(1.25, .7, 1.25)
+	create_tween().tween_property(teile[n], "scale", Vector3.ONE, .55).set_trans(Tween.TRANS_BACK if erst else Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT); Sfx.play("kasse", 3); Sfx.play("wand", -2); Sfx.play("boing", -4, 1.2); shake = .5; zittern(40)
+	var m: Vector3 = {"schuhe": Vector3(1.7, 4, 0), "sack": Vector3(-6.5, 1.5, 3.6), "seife": Vector3(-4.6, 2, -1.8), "rakete": Vector3(9.4, 1, 1.4), "feder": Vector3(4.6, 1.5, -2.6), "rudi": Vector3(-8.4, 3, -3.2), "garten": Vector3(7.8, 1.5, -3.6), "magnet": Vector3(.6, 5, -2.9), "palast": Vector3(2.9, 4, -4.6)}[n]; puff(m, 10, 1.7); geld(m, 8, 6); schau = m
+	hud.say(Kasse.AUSBAU[n][3] if erst else "%s Stufe %d!" % [Kasse.AUSBAU[n][0], Kasse.stufe(n)], 3.2); hud.pop(m + Vector3(0, 2, 0), Kasse.AUSBAU[n][0] + ("!" if erst else " %d" % Kasse.stufe(n)))
+	if n == "rudi" and erst: _rudi()
+	if n == "palast": Sfx.play("sieg"); for i in 5: geld(m + Vector3(0, i, 0), 8, 8)
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
-		if modus == "bilanz":
-			if uhr > 1.0: geh("wahl")
-		elif e.physical_keycode >= KEY_1 and e.physical_keycode < KEY_1 + Game.ORTE.size() and modus == "wahl": los(e.physical_keycode - KEY_1)
-		elif e.physical_keycode == KEY_ESCAPE: geh("wahl")
+		if e.physical_keycode == KEY_ESCAPE: karte()
 		elif e.physical_keycode == KEY_M: Sfx.toggle()
 	elif e is InputEventScreenTouch and e.pressed: var n := hud.hat(e.position); if n != "": hud.druck(n)
-func los(i: int) -> void: Sfx.play("deckel"); tausche(func() -> Node: return Game.neu(i))
+func karte() -> void: Sfx.play("deckel"); tausche(func() -> Node: return Karte.new())
 
 func _process(dt: float) -> void:
 	dt = grund(dt); uhr += dt; if uhr > .6: Sfx.vorbauen()
@@ -140,11 +134,7 @@ func _process(dt: float) -> void:
 	if rudi: rudi.position.y = absf(sin(t * 3)) * .25; rudi.rotation.y = .5 + sin(t * .7) * .6
 	if teile.has("feder"): (teile.feder as Node3D).scale.y = 1 + sin(t * 3) * .04
 	for n: String in teile: if n == "schuhe": (teile[n] as Node3D).rotation.z = sin(t * 1.3) * .012
-	# Heimkehr: Auto rollt in die Einfahrt, dann regnet es Geld
-	if zug > 0:
-		wagen.position.x = lerpf(wagen.position.x, 6.8, 1 - exp(-3.2 * dt)); for n in wagen.wheels: n.rotation.z -= dt * 8 * (wagen.position.x - 6.7)
-		if wagen.position.x < 7.2 and _regen > 0: _wort -= dt; if _wort <= 0: _wort = .06; _regen -= 1; var n := wirf(muenze() if _regen % 3 else schein(), Vector3(randf_range(-4, 7), 9, randf_range(1, 7)), Vector3(randf_range(-1, 1), -4, 0), 1.4, 2.6); n.rotation = Vector3(randf(), randf(), randf()) * 6; Sfx.play("pling", -9, 1 + (_regen % 8) * .08)
 	_bild(dt)
 func _bild(dt: float) -> void:
-	var g := get_viewport().get_visible_rect().size; var hoch := g.aspect() < 1; var m := schau if modus == "ausbau" else Vector3(0, 1.5, 0); var weit := (36.0 if modus == "ausbau" else 42.0) * (1.0 if not hoch else 1.62); var tief := (2.4 if modus == "wahl" else 1.2) if not hoch else 5.6
+	var g := get_viewport().get_visible_rect().size; var hoch := g.aspect() < 1; var m := schau; var weit := 36.0 if not hoch else 58.0; var tief := 1.6 if not hoch else 5.6
 	var yaw := .32 + sin(t * .16) * .14; var q := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -.5); var z := Vector3(m.x * .35, 0, m.z * .2) + Vector3(0, 1.6 - tief, 0) + q * Vector3(0, 0, weit); cam.basis = q; cam.position = z if dt > 1 else cam.position.lerp(z, 1 - exp(-3.5 * dt)); cam.position += q * Vector3(randf_range(-1, 1), randf_range(-1, 1), 0) * shake * .12; sun.directional_shadow_max_distance = weit + 24

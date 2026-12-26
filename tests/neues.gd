@@ -53,16 +53,18 @@ func drehs() -> void:
 		while g.clock < e and g.state == "spiel":
 			if g.way.is_empty(): g._walk_to(Vector3(randf_range(3, 40), 0, 19.6))
 			await get_tree().process_frame
-		ok(g.state == "spiel", "%s in %s: %d Wachen, %d Enten, %d Münzen, Alarm %s" % [d, Game.ORTE[Game.nr][0], g.guards.size(), g.ducks.size(), g.coins.size(), g.alarm]); i += 1
+		ok(g.state == "spiel", "%s in %s: %d Wachen, %d Enten, %d Münzen, Alarm %s" % [d, g.plan.name, g.guards.size(), g.ducks.size(), g.coins.size(), g.alarm]); i += 1
 
-## Bude -> Bruch -> Flucht -> Bude
+## Karte -> Level 2 -> Flucht -> Karte, danach einmal erwischt
 func kreis() -> void:
 	Game.nur_bruch = false
 	if g: g.queue_free(); g = null
-	blind(false); Kasse.dreh.clear(); Kasse.geld = 0; var b := Bude.new(); add_child(b); await wait(.6); await tipp((b.hud._btn["ort0"] as Rect2).get_center()); await wait(.8); g = finde("Game"); ok(g != null, "Karte öffnet den Bruch"); if not g: return
-	g.trunk = 20000; g.me.position = g.city.auto + Vector3(0, 0, -1.7); await wait(.3); ok(await tu("auto"), "Abhauen"); await wait(2.6); g = null; var f: Fahrt = finde("Fahrt"); ok(f != null, "Flucht beginnt"); if not f: return
+	blind(false); Kasse.level = {1: [3, 9000]}; Kasse.hoch = 2; Kasse.geld = 0; var b := Karte.new(); add_child(b); await wait(1.0); b.oeffne(2); await wait(.8); await snap("n_start"); await tipp((b.hud._btn["los"] as Rect2).get_center()); await wait(.8); g = finde("Game"); ok(g != null and Game.level == 2, "Karte öffnet Level 2"); if not g: return
+	g.trunk = int(g.plan.ziel.wert) + 9000; g.me.position = g.city.auto + Vector3(0, 0, -1.7); await wait(.3); g.raise(false, g.me.position); ok(await tu("auto"), "Abhauen"); await wait(2.6); g = null; var f: Fahrt = finde("Fahrt"); ok(f != null, "Flucht beginnt"); if not f: return
 	f.s = f.laenge - 30; f.plan = f.plan.slice(f.plan.size() - 2); for o in f.dinge: o.node.queue_free()
-	f.dinge.clear(); await wait(6); b = finde("Bude"); ok(b != null and Kasse.geld >= 19000, "Daheim mit %d" % Kasse.geld); ok(Kasse.dreh.get(0, "") != "", "Neuer Dreh: %s" % Kasse.dreh.get(0, "")); ok(Kasse.best[0][0] >= 1, "Sterne %s" % str(Kasse.best[0]))
-	if b: b.queue_free()
+	f.dinge.clear(); await wait(6); b = finde("Karte"); ok(b != null and Kasse.geld >= 19000, "Daheim mit %d" % Kasse.geld); ok(Kasse.hoch == 3 and Kasse.sterne(2) >= 1, "Level 2: %d Sterne, weiter mit %d" % [Kasse.sterne(2), Kasse.hoch])
+	if b: await wait(3); await snap("n_bilanz"); b.queue_free()
+	# Leise raus: keine Flucht, gleich die Abrechnung
+	b = Karte.new(); add_child(b); await wait(.5); b.los(3); await wait(.8); g = finde("Game"); g.trunk = int(g.plan.ziel.wert); g.me.position = g.city.auto + Vector3(0, 0, -1.7); await wait(.3); ok(await tu("auto"), "Leise abhauen"); await wait(3.2); g = null; b = finde("Karte"); ok(b != null and Kasse.hoch == 4, "Leise fertig, weiter mit %d" % Kasse.hoch); if b: b.queue_free()
 	# Erwischt
-	Kasse.dreh.clear(); await los(0); Game.nur_bruch = false; blind(false); g.trick = 900; g.finish(false); await wait(1.6); await snap("n_erwischt"); await tipp((g.hud._btn["nochmal"] as Rect2).get_center()); await wait(.8); g = finde("Game"); ok(g != null and g.state == "spiel" and g.dreh != "", "Noch mal, Dreh %s" % (g.dreh if g else "-"))
+	Game.level = 3; Game.plan = Levels.plan(3); await neu(); g.trick = 900; g.finish(false); await wait(1.6); await snap("n_erwischt"); await tipp((g.hud._btn["nochmal"] as Rect2).get_center()); await wait(.8); g = finde("Game"); ok(g != null and g.state == "spiel" and Kasse.versuche.get(3, 0) == 1, "Noch mal, Versuche %s" % Kasse.versuche)

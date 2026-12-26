@@ -5,7 +5,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args(): if a.is_valid_int(): nur = int(a)
 	for i in Game.ORTE.size():
 		if nur >= 0 and i != nur: continue
-		Game.nr = i; var t0 := Time.get_ticks_msec(); await neu(); print(Game.ORTE[i][0], ": ", Time.get_ticks_msec() - t0, " ms, Beute ", g.total, ", Teile ", g.city.panels.size())
+		ort(i); var t0 := Time.get_ticks_msec(); await neu(); print(Game.ORTE[i][0], ": ", Time.get_ticks_msec() - t0, " ms, Beute ", g.total, ", Teile ", g.city.panels.size())
 		g.set_process(false); g.hud.visible = false; await foto("%d_weit" % i, Vector3(22, 0, 13), 78)
 		g.state = "spiel"; g.cam.position.y += 0; g.city.want_open = true; for j in 40: g.city._process(.05)
 		if i == 4: g.city.set("_da", true); g.city.set("ankunft", 9.0); g.city.get("zug").position.x = 0; for j in 3: g.city._process(.01)

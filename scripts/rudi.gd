@@ -37,8 +37,8 @@ func _process(dt: float) -> void:
 			elif position.distance_to(l.at) < .8: l.mine = true; hat = ziel; l.node.reparent(body); l.node.position = Vector3(0, .62, -.12); l.node.scale = Vector3.ONE * .7; state = "bringt"; Sfx.play("beute", -3, 1.4); g.city.genommen(l); _go(g.city.auto + Vector3(0, 0, -1.7))
 			elif _re <= 0: _go(l.at); if way.is_empty() or way[-1].distance_to(l.at) > 1: state = "folgt"
 		"bringt":
-			sp = 4.4
-			if position.distance_to(g.city.auto) < 2.8: g.ins_auto(g.loot[hat].node, int(g.loot[hat].worth)); g.hud.pop(position + Vector3(0, 1, 0), "Rudi!", int(g.loot[hat].worth)); hat = -1; state = "folgt"
+			sp = 4.0 + .4 * Kasse.stufe("rudi")
+			if position.distance_to(g.city.auto) < 2.8: g.ins_auto(g.loot[hat].node, int(g.loot[hat].worth), g.loot[hat].kind); g.hud.pop(position + Vector3(0, 1, 0), "Rudi!", int(g.loot[hat].worth)); hat = -1; state = "folgt"
 			elif way.is_empty() and _re <= 0: _go(g.city.auto + Vector3(0, 0, -1.7))
 	if way.size() and sp > 0:
 		var d := way[0] - position; d.y = 0
@@ -49,7 +49,7 @@ func _process(dt: float) -> void:
 	for i in 4: var s := a + (0.0 if i in [0, 3] else PI); legs[i].position = Vector3(-.14 if i % 2 == 0 else .14, maxf(0, sin(s)) * .13 * m, (.2 if i < 2 else -.24) + cos(s) * .13 * m)
 ## Nächstes Teil, das er tragen kann und erreicht
 func _suche() -> void:
-	var bd := 9.0; ziel = -1
+	var bd := 7.0 + 2.0 * Kasse.stufe("rudi"); ziel = -1
 	for i in g.loot.size():
 		var l := g.loot[i]; if l.has("mine") or l.has("fest") or l.kind in ["nase", "klo", "ei"] or not l.node.visible: continue
 		var w := position.distance_to(l.at); if w < bd: var q := g.city.path(position, l.at); if q.size() and q[-1].distance_to(l.at) < .8: bd = w; ziel = i

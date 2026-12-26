@@ -47,6 +47,7 @@ var tore := {}                    # Türen: Name -> {node, a, b, dreh}
 var hunde: Array = []             # [Platz, Hütte, Runde]
 var pinguine: Array = []          # Plätze
 var strauss: Array = []           # [Nest, Gehege]
+var saug: Array = []              # Plätze der Saugroboter
 var polizei := [12.0, 34.0, 60.0, 90.0] # Sekunden nach dem Alarm
 var auftakt := "Schleich zur Hintertür, hinter dem Café."
 var stern2 := "Alles mitgenommen"
@@ -69,7 +70,7 @@ func genommen(_l: Dictionary) -> void: pass
 func tick(_dt: float) -> void: pass
 func schub(_p: Vector3) -> Vector3: return Vector3.ZERO
 ## Rutschige Stelle? Am Glatteistag überall
-func glatt(p: Vector3) -> bool: return g.dreh == "eis" or eisig(p)
+func glatt(p: Vector3) -> bool: return g.dr("eis") or eisig(p)
 func eisig(_p: Vector3) -> bool: return false
 ## Zufällige freie Stelle in einem Bereich, vom Start aus erreichbar
 func platz(r: Rect2, versuche := 30) -> Vector3:
@@ -115,6 +116,7 @@ func clear(a: Vector3, b: Vector3) -> bool:
 		var p := a + d * i / s
 		if blocked(p + o) or blocked(p - o): return false
 	return true
+func greifbar(a: Vector3, b: Vector3) -> bool: return clear(a, b) or (a.distance_to(b) < .7 and sees(a, b))
 func free_near(q: Vector2i) -> Vector2i:
 	if inside(q) and not astar.is_point_solid(q): return q
 	for r in range(1, 9):

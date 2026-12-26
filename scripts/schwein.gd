@@ -18,7 +18,7 @@ func _process(dt: float) -> void:
 	var d := position.distance_to(g.me.position); _re -= dt; _q -= dt; var sp := 0.0
 	if d < 1.0 and g.flug < 0: platze(); return
 	if d < 5.5 and not g.unsichtbar():
-		sp = 3.7 if g.dreh != "zwerg" else 2.8; if _q <= 0: _q = randf_range(.6, 1.4); Sfx.play("quiek", -5, randf_range(1.1, 1.5))
+		sp = 3.7 if not g.dr("zwerg") else 2.8; if _q <= 0: _q = randf_range(.6, 1.4); Sfx.play("quiek", -5, randf_range(1.1, 1.5))
 		if _re <= 0 or way.is_empty():
 			# Beste von ein paar Richtungen: weit weg vom Dieb
 			_re = .7; var best := -1e9; for i in 10:

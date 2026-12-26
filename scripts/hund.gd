@@ -73,7 +73,7 @@ func _process(dt: float) -> void:
 				wait -= dt; if wait <= 0 and route.size(): ri = (ri + 1) % route.size(); wait = randf_range(1.2, 3); _go(route[ri])
 			else: sp = 1.45
 		"jagd":
-			sp = 4.05; _lost = 0.0 if see else _lost + dt
+			sp = 4.05 * lerpf(1.0, g.plan.tempo, .4); _lost = 0.0 if see else _lost + dt
 			if _bell <= 0: bell()
 			if _re <= 0: _go(g.me.position)
 			if _lost > 2.6 or not g.city.verboten(g.me.position): state = "runde"; sus = 0; wait = .5; way.clear()

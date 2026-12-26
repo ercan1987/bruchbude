@@ -2,7 +2,7 @@ class_name Kram
 extends RefCounted
 ## Riesige Alltagssachen am Rand der Strecke und mitten auf der Fahrbahn
 static func netz(n: String) -> ArrayMesh: return Kit.lager("kram_" + n, func(k: Kit) -> void: form(k, n))
-static func form(k: Kit, n: String) -> void:
+static func form(k: Kit, n: String, gr := 1.0) -> void:
 	var gd := Kit.col("ffc53a", .9); var ink := Kit.col(City.INK, .5); var cr := Kit.col(City.CREAM, .5); var rot := Kit.col(City.RED, .6); var holz := Kit.col(City.WOOD, .2); var liegt := Basis(Vector3.RIGHT, PI / 2); var quer := Basis(Vector3.FORWARD, PI / 2)
 	match n:
 		"stift", "stift2", "stift3":
@@ -44,7 +44,7 @@ static func form(k: Kit, n: String) -> void:
 		"kugel": k.cyl(Vector3.ZERO, 2.0, .9, rot, 24, Basis.IDENTITY, .2); k.ball(Vector3(0, 2.5, 0), Vector3.ONE * 2.1, Kit.col("bfe4f2", .97), 24); k.lathe(Vector3(0, .9, 0), [[1.8, 0], [1.9, .1], [1.75, .4]], gd, 24)
 		"stieleis": k.box(Vector3(0, 3.0, 0), Vector3(2.4, 3.8, 1.0), Kit.col("ff9fb8", .6), .45, 4); k.box(Vector3(0, 4.1, 0), Vector3(2.46, 1.7, 1.06), Kit.col("6e3b25", .6), .45, 4); k.box(Vector3(0, .6, 0), Vector3(.6, 1.6, .3), holz, .12, 2)
 		"riesenpinguin": k.tf = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 4.2), Vector3.ZERO); Pinguin.form(k); k.tf = Transform3D.IDENTITY
-		"ente": k.tf = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 3.2), Vector3.ZERO); var y := Kit.col("ffcf3f", .7); k.ball(Vector3(0, .3, 0), Vector3(.25, .23, .34), y, 16); k.ball(Vector3(0, .62, .16), Vector3(.18, .18, .18), y, 14); k.box(Vector3(0, .58, .38), Vector3(.18, .06, .18), Kit.col("f07a28", .6), .03, 2); k.ball(Vector3(0, .42, -.34), Vector3(.1, .1, .14), y, 8); k.ball(Vector3(-.1, .68, .3), Vector3.ONE * .035, ink, 7); k.ball(Vector3(.1, .68, .3), Vector3.ONE * .035, ink, 7); k.tf = Transform3D.IDENTITY
+		"ente": k.tf = k.tf * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 3.2 * gr), Vector3.ZERO); var y := Kit.col("ffcf3f", .7); k.ball(Vector3(0, .3, 0), Vector3(.25, .23, .34), y, 16); k.ball(Vector3(0, .62, .16), Vector3(.18, .18, .18), y, 14); k.box(Vector3(0, .58, .38), Vector3(.18, .06, .18), Kit.col("f07a28", .6), .03, 2); k.ball(Vector3(0, .42, -.34), Vector3(.1, .1, .14), y, 8); k.ball(Vector3(-.1, .68, .3), Vector3.ONE * .035, ink, 7); k.ball(Vector3(.1, .68, .3), Vector3.ONE * .035, ink, 7); k.tf = Transform3D.IDENTITY
 		# ---------- auf der Fahrbahn ----------
 		"kegel": k.lathe(Vector3.ZERO, [[0, 0], [.2, .02], [.3, .35], [.27, .62], [.13, .95], [.17, 1.15], [.1, 1.32], [0, 1.35]], Kit.col("fff6e4", .7), 14); k.lathe(Vector3.ZERO, [[.15, .88], [.155, .92], [.15, 1.0]], rot, 14)
 		"huetchen": k.box(Vector3(0, .05, 0), Vector3(.9, .1, .9), ink, .04, 1); k.lathe(Vector3.ZERO, [[.34, .1], [.08, 1.0], [0, 1.02]], Kit.col("f07a28", .4), 12); k.lathe(Vector3.ZERO, [[.245, .42], [.16, .68]], cr, 12)

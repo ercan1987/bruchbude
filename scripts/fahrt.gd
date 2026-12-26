@@ -13,6 +13,8 @@ const WELT := [
 var d := {}                       # vom Bruch: ort, beute, trick, mal, alarm, wellen, seife, sterne ...
 var hud := FahrtHud.new()
 var w := {}
+var h := 0.0                      # Härte 0 bis 1
+var nur_flucht := false
 var laenge := 560.0
 var s := 0.0
 var x := 0.0
@@ -54,10 +56,11 @@ var _halt := 0.0
 var _zk := randf() * 9
 
 func _ready() -> void:
-	if d.is_empty(): d = {"ort": 0, "dreh": "", "beute": 30000, "trick": 0, "mal": 1.0, "alarm": true, "wellen": 2, "seife": 3, "sterne": [true, true, false], "ziele": ["Beute heimgebracht", "Alles", "Kein Alarm"]}
-	w = WELT[d.ort]; var dunkel: bool = d.dreh == "dunkel"; var am: Color = w.amb; if dunkel: am = Color(.40, .45, .72)
+	if d.is_empty(): d = {"plan": Levels.plan(5), "ort": 0, "drehs": [], "beute": 30000, "trick": 0, "alarm": true, "wellen": 2, "seife": 3, "zeit": 30.0, "ziel": true}
+	h = d.plan.h; nur_flucht = d.plan.art == "flucht"
+	w = WELT[d.ort]; var dunkel: bool = dr("dunkel"); var am: Color = w.amb; if dunkel: am = Color(.40, .45, .72)
 	aufbau(hud, Color(w.himmel) if not dunkel else Color("0a1119"), Color(w.sonne) if not dunkel else Color("7a86b8"), am); hud.f = self; Kit.material().set_shader_parameter("g_shade", null); sun.rotation_degrees = Vector3(-50, 32, 0); cam.near = 1; cam.far = 190; (tilt.material as ShaderMaterial).set_shader_parameter("power", .45)
-	voll = clampi(ceili(int(d.beute) / 7000.0), 3, 6); saecke = voll; seife = int(d.get("seife", 2)); raketen = 2 if Kasse.hat("rakete") else 0; laenge = 630.0 if d.alarm else 510.0
+	voll = clampi(ceili(int(d.beute) / 7000.0), 3, 6); saecke = voll; seife = int(d.get("seife", 2)); raketen = 1 + Kasse.stufe("rakete") if Kasse.hat("rakete") else 0; laenge = float(d.plan.get("laenge", 390 + int(h * 4) * 30))
 	_boden(); _wagen(); _planen(); Sfx.song("fahrt"); hud.say("Lenk mit dem Finger. Halt die Säcke fest!" if info.get("coarse", false) else "Lenken mit Pfeiltasten oder Maus. Halt die Säcke fest!", 4); _bild(9)
 
 # ---------- Aufbau ----------
@@ -81,14 +84,14 @@ func _wagen() -> void:
 	for i in mini(int(d.get("pinguine", 0)), 3): var p := Pinguin.stueck(); p.scale = Vector3.ONE * .8; p.position = Vector3(-.6 + i * .6, 1.75, -.7); auto.add_child(p); ladung[0].set_meta("p", true)
 	if Kasse.hat("rudi"): var r := Kit.stueck(Kit.lager("rudi", Rudi.form)); r.position = Vector3(.55, .95, -1.1); r.rotation.y = PI; auto.add_child(r)
 	for q: float in [-.5, .5]: var f := Kit.stueck(Kram.netz("flamme"), false); f.position = Vector3(q, .55, 2.2); f.visible = false; auto.add_child(f); flammen.append(f)
-	if d.dreh == "dunkel" or d.ort == 2:
+	if dr("dunkel") or d.ort == 2:
 		var l := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(8, 22); l.mesh = pm; l.position = Vector3(0, .14, -9); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/schein.gdshader"); sm.set_shader_parameter("col", Color(1, .84, .5, .42)); l.material_override = sm; l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; auto.add_child(l)
 
 # ---------- Strecke ----------
 func _neu(art: String, z: float, q: float, e := {}) -> void: var o := {"art": art, "s": z, "x": q, "w": 1.0, "l": 1.0, "h": 2.0, "y": 0.0, "v": 0.0, "netz": art}; o.merge(e, true); plan.append(o)
 func _coins(z: float, n: int, f: Callable, hoch := 0.0) -> void: for i in n: _neu("muenze", z + i * 2.6, f.call(i), {"y": hoch})
 func _planen() -> void:
-	var z := 46.0; var pool := ["verkehr", "slalom", "kegel", "schanze", "rollen", "turbo", "pfuetzen", "bogen", "gegen", "muenzen"]; var folge: Array = ["muenzen", "kegel", "schanze"] if Kasse.gesamt == 0 else [["muenzen", "schanze"], ["kegel", "verkehr"], ["turbo", "schanze"], ["slalom", "kegel"]].pick_random(); var letzte := ""
+	var z := 46.0; var pool := ["verkehr", "slalom", "kegel", "schanze", "rollen", "turbo", "pfuetzen", "bogen", "gegen", "muenzen"]; var folge: Array = ["muenzen", "kegel", "schanze"] if d.plan.n == 5 else [["muenzen", "schanze"], ["kegel", "verkehr"], ["turbo", "schanze"], ["slalom", "kegel"]].pick_random(); var letzte := ""
 	while z < laenge - 70:
 		var n: String
 		if folge.size(): n = folge.pop_front()
@@ -96,9 +99,9 @@ func _planen() -> void:
 			if pool.is_empty() or pool.size() < 4: pool += ["verkehr", "slalom", "kegel", "schanze", "rollen", "turbo", "schanze"]
 			n = pool.pick_random(); if n == letzte: continue
 			pool.erase(n)
-		letzte = n; z += call("_m_" + n, z) + 8.0
-	var anz: int = (2 + int(d.wellen)) if d.alarm else 1; if d.dreh == "doppelt": anz += 2
-	anz = mini(anz, 7); for i in anz: plan.append({"art": "polizei", "s": lerpf(70, laenge - 130, (i + .3) / anz)})
+		letzte = n; z += call("_m_" + n, z) + 10.0 - 6.0 * h
+	var anz: int = int(d.plan.get("cops", 1 + mini(3, int(d.wellen)) + int(h * 2.5))); if dr("doppelt"): anz += 2
+	anz = mini(anz, 12); for i in anz: plan.append({"art": "polizei", "s": lerpf(70, laenge - 130, (i + .3) / anz)})
 	plan.sort_custom(func(a: Dictionary, b2: Dictionary) -> bool: return a.s < b2.s)
 	_neu("tor", laenge, 0, {"netz": "tor", "w": 0.0}); _neu("schanze", laenge + 6, 0, {"w": 9.0, "l": 3.2, "breit": 3.1, "ziel": true})
 func _m_muenzen(z: float) -> float: var a := randf_range(2.5, 4.2) * (1 if randf() < .5 else -1); _coins(z, 14, func(i: int) -> float: return sin(i * .42) * a); return 34
@@ -124,7 +127,7 @@ func _m_gegen(z: float) -> float:
 	return 46
 func _m_slalom(z: float) -> float:
 	var r := 1.0 if randf() < .5 else -1.0
-	for i in 5: r = -r; _neu("klotz", z + i * 14, r * 2.9, {"netz": "ente" if d.dreh == "enten" else (w.klotz as Array).pick_random(), "w": 1.35, "l": 1.0, "rot": randf_range(-.4, .4)}); _coins(z + i * 14 - 2, 3, func(_i: int) -> float: return -r * 2.6)
+	for i in 5: r = -r; _neu("klotz", z + i * 14, r * 2.9, {"netz": "ente" if dr("enten") else (w.klotz as Array).pick_random(), "w": 1.35, "l": 1.0, "rot": randf_range(-.4, .4)}); _coins(z + i * 14 - 2, 3, func(_i: int) -> float: return -r * 2.6)
 	return 66
 func _m_rollen(z: float) -> float:
 	for i in 3: _neu("rolle", z + i * 15, 0, {"netz": w.rolle, "w": .85, "l": .85, "ph": randf() * TAU}); _coins(z + i * 15 + 5, 2, func(_i: int) -> float: return randf_range(-3, 3))
@@ -145,7 +148,7 @@ func _erscheint(o: Dictionary) -> void:
 	if o.art == "polizei": _streife(); return
 	var n: Node3D
 	match str(o.art):
-		"muenze": n = Kit.stueck(muenze(), false); n.scale = Vector3.ONE * (2.4 if d.dreh == "riesig" else 1.55)
+		"muenze": n = Kit.stueck(muenze(), false); n.scale = Vector3.ONE * (2.4 if dr("riesig") else 1.55)
 		"auto": n = Node3D.new(); var c := Car.make(o.farbe); c.gelenkt = true; c.rotation.y = PI / 2 if o.v > 0 else -PI / 2; n.add_child(c)
 		"pfuetze": n = Kit.stueck(Kit.lager("pf_" + str(w.pfuetze), func(k: Kit) -> void: k.lathe(Vector3.ZERO, [[0, .1], [1.75, .1], [1.8, .12], [1.7, .15], [0, .15]], Kit.col(w.pfuetze, .95), 18); for i in 5: k.lathe(Vector3(cos(i * 1.4) * 1.7, 0, sin(i * 1.4) * 1.7), [[0, .1], [.55 + (i % 3) * .14, .1], [.5 + (i % 3) * .14, .145], [0, .145]], Kit.col(w.pfuetze, .95), 12)), false)
 		"seife": n = Kit.stueck(Kram.netz("seife")); n.scale = Vector3.ONE * 1.3
@@ -173,10 +176,12 @@ func _input(e: InputEvent) -> void:
 		elif e.index == finger: finger = -1
 	elif e is InputEventScreenDrag and e.index == finger: px = e.position.x
 
+func dr(n: String) -> bool: return n in (d.drehs as Array)
+func punkte() -> int: return int(int(d.beute) * float(saecke) / voll) + int(d.trick) + trick
 func wirf_seife() -> void:
 	if seife <= 0 or state != "los": return
 	seife -= 1; Sfx.play("plopp", 0, 1.4)
-	if d.dreh == "knall":
+	if dr("knall"):
 		Sfx.play("bumm", 3); shake = .8; puff(auto.position + Vector3(0, .5, 6), 12, 1.6); for c in cops.duplicate(): if c.st != "raus" and absf(c.s - s) < 16: _raus(c, "Abgehoben!", 600)
 		return
 	for q: float in [-2.1, 0, 2.1]: _erscheint({"art": "seife", "s": s - 3.4 - absf(q) * .5, "x": clampf(x + q, -5.4, 5.4), "w": 1.3, "l": 1.2, "h": 1.0, "y": 0.0, "v": 0.0, "netz": "", "gr": 1.0})
@@ -198,17 +203,17 @@ func _process(dt: float) -> void:
 	_dinge(dt); _cops(dt); _bild(dt)
 
 func _fahren(dt: float) -> void:
-	tempo = 18.0 + 4.0 * minf(1, s / laenge) + (0.0 if d.alarm else -1.0); var ziel := 32.0 if turbo > 0 else tempo; v = move_toward(v, ziel, dt * (26 if turbo > 0 else 9)); s += v * dt
+	tempo = 17.0 + 6.5 * h + 4.0 * minf(1, s / laenge); var ziel := 32.0 if turbo > 0 else tempo; v = move_toward(v, ziel, dt * (26 if turbo > 0 else 9)); s += v * dt
 	var soll := 0.0; var ax := Input.get_axis("links", "rechts"); var a0 := cam.unproject_position(Vector3(0, 0, -s)); var a1 := cam.unproject_position(Vector3(1, 0, -s))
 	if state != "los": soll = clampf(-x * 3, -8, 8)
 	elif absf(ax) > .1: soll = ax * 11.5
 	elif finger >= 0: soll = clampf(((px - a0.x) / maxf(1, a1.x - a0.x) - x) * 8.5, -13, 13)
-	var griff := 1.3 if schmier > 0 else 2.5 if y > .3 else 5.5 if d.ort == 5 or d.dreh == "eis" else 11.0; vx = lerpf(vx, soll, 1 - exp(-griff * dt)); x += vx * dt
+	var griff := 1.3 if schmier > 0 else 2.5 if y > .3 else 5.5 if d.ort == 5 or dr("eis") else 11.0; vx = lerpf(vx, soll, 1 - exp(-griff * dt)); x += vx * dt
 	if absf(x) > RAND: x = clampf(x, -RAND, RAND); if absf(vx) > 5: Sfx.play("rums", -4, 1.4); shake = maxf(shake, .3); _funken(Vector3(x + signf(x) * .8, .4, -s))
 	if absf(x) >= RAND: vx *= -.25
 	if absf(soll - vx) > 12 and _quietsch <= 0 and y < .1: _quietsch = .9; Sfx.play("reifen", -9, randf_range(.9, 1.1))
 	# Schanzen, Flug, Landung
-	var g := 10.0 if d.dreh == "mond" and state == "los" else 22.0; var auf := 0.0; var steig := 0.0
+	var g := 10.0 if dr("mond") and state == "los" else 22.0; var auf := 0.0; var steig := 0.0
 	for o in dinge:
 		if o.art != "schanze" or absf(x - o.x) > o.w: continue
 		var k: float = (s - (o.s - 3.2)) / 6.4
@@ -249,7 +254,7 @@ func _dinge(dt: float) -> void:
 		match str(o.art):
 			"muenze":
 				n.rotation.y += dt * 4
-				if absf(rel) < 1.7 and absf(x - o.x) < 1.6 and absf(y - o.y) < 1.8: dinge.erase(o); n.queue_free(); var e := 100 if d.dreh == "riesig" else 50; trick += e; _pl = _pl + 1 if clock - float(get_meta("pl", 0.0)) < .7 else 0; set_meta("pl", clock); Sfx.play("pling", -7, 1 + mini(_pl, 14) * .055)
+				if absf(rel) < 1.7 and absf(x - o.x) < 1.6 and absf(y - o.y) < 1.8: dinge.erase(o); n.queue_free(); var e := 100 if dr("riesig") else 50; trick += e; _pl = _pl + 1 if clock - float(get_meta("pl", 0.0)) < .7 else 0; set_meta("pl", clock); Sfx.play("pling", -7, 1 + mini(_pl, 14) * .055)
 			"auto":
 				if rel < 62: o.s += o.v * dt
 				n.position.z = -o.s; if o.v < 0 and rel < 34 and not o.has("hup"): o.hup = true; Sfx.play("hup", -4, randf_range(.9, 1.2))
@@ -288,13 +293,13 @@ func _weg_damit(o: Dictionary, kraft: float) -> void:
 func _raus(c: Dictionary, t0: String, eur: int) -> void: c.st = "raus"; c.t = 2.2; c.vy = 7.0; c.vx = (signf(c.x - x + .01) * 9) if t0 != "Eingeseift!" else randf_range(-7, 7); Sfx.play("crash", 1, 1.15); frech(t0, eur, c.node.position); geld(c.node.position, 4); lupe(.1, .35)
 func _cops(dt: float) -> void:
 	for c in cops.duplicate():
-		var n: Node3D = c.node; var rel: float = c.s - s; c.t -= dt; var langsam: float = .55 if d.dreh == "muede" else 1.0
+		var n: Node3D = c.node; var rel: float = c.s - s; c.t -= dt; var langsam: float = .55 if dr("muede") else 1.0
 		match str(c.st):
 			"holt":
 				# Aufholen und neben dem Wagen einreihen
 				var zs := s - .3; c.s = lerpf(c.s, zs, 1 - exp(-1.1 * langsam * dt)) + minf(v, 24) * dt; c.x = lerpf(c.x, clampf(x + c.seite * 3.1, -5.7, 5.7), 1 - exp(-2.4 * dt))
 				if absf(clampf(x + c.seite * 3.1, -5.7, 5.7) - x) < 2: c.seite = -c.seite
-				if absf(rel) < 2.2 and c.t <= 0 and state == "los": c.st = "zielt"; c.t = .6 / langsam; Sfx.play("quiek", -7, .6)
+				if absf(rel) < 2.2 and c.t <= 0 and state == "los": c.st = "zielt"; c.t = (.72 - .3 * h) / langsam; Sfx.play("quiek", -7, .6)
 			"zielt": c.s += v * dt + (s - .2 - c.s) * dt * 3; c.x = lerpf(c.x, clampf(x + c.seite * 3.5, -6, 6), 1 - exp(-5 * dt)); if c.t <= 0: c.st = "rammt"; c.t = .5; c.vx = -c.seite * 12.5 * langsam
 			"rammt": c.s += v * dt; c.x += c.vx * dt; if c.t <= 0 or absf(c.x) > 6: c.st = "faellt"; c.t = randf_range(1.0, 2.0); c.x = clampf(c.x, -5.9, 5.9)
 			"faellt": c.s += (v - 7) * dt; if c.t <= 0: c.st = "holt"; c.t = randf_range(.5, 1.2); c.seite = signf(c.x - x + .01)
@@ -338,8 +343,5 @@ func _deko(z: float) -> void:
 
 func _fertig(heil: bool) -> void:
 	if _weg: return
-	var anteil := float(saecke) / voll; var rest := int(int(d.beute) * (anteil if heil else .1)); var tg := int(d.trick) + trick; var summe := int((rest + tg) * float(d.mal)); var st: Array = d.sterne if heil else [false, false, false]; var neu: bool = heil and Kasse.best.get(d.ort, [0, 0])[0] < st.count(true)
-	if heil: Kasse.sterne(d.ort, st.count(true), int(d.beute))
-	Kasse.plus(summe); Kasse.wuerfle(d.ort); Sfx.play("sieg" if heil else "plopp"); Sfx.loop("sirene", false)
-	var q := {"heil": heil, "beute": rest, "trick": tg, "mal": d.mal, "dreh": d.dreh, "summe": summe, "sterne": st, "ziele": d.ziele, "saecke": saecke, "voll": voll, "ort": d.ort, "neu": neu}
-	tausche(func() -> Node: var b := Bude.new(); b.bilanz = q; return b)
+	Sfx.play("sieg" if heil else "plopp"); Sfx.loop("sirene", false); var q := Kasse.abrechnung(d, float(saecke) / voll, int(d.trick) + trick, heil)
+	tausche(func() -> Node: var b := Karte.new(); b.bilanz = q; return b)

@@ -10,7 +10,7 @@ var info := {}                    # Gerät: Schärfe, Finger statt Maus, Ränder
 var t := 0.0
 var shake := 0.0
 var bits: Array[Dictionary] = []
-static var level := -1            # Grafikstufe, gilt über Szenen hinweg
+static var guete := -1            # Grafikstufe, gilt über Szenen hinweg
 static var _pech := {}            # Stufe -> wie oft zu langsam
 var _lahm := 0
 var _flott := 0
@@ -34,7 +34,7 @@ func aufbau(h: Malen, himmel: Color, sonne: Color, amb: Color) -> void:
 	cam.fov = 24; cam.near = 6; cam.far = 170; add_child(cam); cam.make_current()
 	var tm := ShaderMaterial.new(); tm.shader = load("res://shaders/tilt.gdshader"); tilt.material = tm; tilt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); tilt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	anzeige = h; h.b = self; add_child(ui); ui.add_child(tilt); ui.add_child(h)
-	get_window().size_changed.connect(_fit); _fit(); _level(level if level >= 0 else 1 if info.get("coarse", false) else 0)
+	get_window().size_changed.connect(_fit); _fit(); _level(guete if guete >= 0 else 1 if info.get("coarse", false) else 0)
 
 func _fit() -> void:
 	if not is_inside_tree(): return
@@ -89,10 +89,10 @@ func _bits(dt: float) -> void:
 # ---------- Leistung ----------
 const NOSH := .6
 const LV := [[4.0, true, true], [1.5, true, true], [1.1, true, false], [.8, true, false], [.8, false, false], [.5, false, false]]
-func _scale3d() -> void: var s := get_window().size; get_viewport().scaling_3d_scale = clampf(sqrt(float(LV[maxi(0, level)][0]) * 1e6 / maxf(1, s.x * s.y)), .3, 1)
+func _scale3d() -> void: var s := get_window().size; get_viewport().scaling_3d_scale = clampf(sqrt(float(LV[maxi(0, guete)][0]) * 1e6 / maxf(1, s.x * s.y)), .3, 1)
 func tag(v: float) -> void: Kit.material().set_shader_parameter("g_day", v)
 func _level(i: int) -> void:
-	level = clampi(i, 0, LV.size() - 1); sun.shadow_enabled = LV[level][1]; tag(.085 if LV[level][1] else NOSH); tilt.visible = LV[level][2]; _scale3d(); _fps.clear(); _ft = -1.0
+	guete = clampi(i, 0, LV.size() - 1); sun.shadow_enabled = LV[guete][1]; tag(.085 if LV[guete][1] else NOSH); tilt.visible = LV[guete][2]; _scale3d(); _fps.clear(); _ft = -1.0
 func _measure() -> void:
 	var n := Time.get_ticks_usec(); var ms := (n - _fl) / 1000.0; _fl = n
 	if ms > 1000 or _weg or test(): return
@@ -102,6 +102,6 @@ func _measure() -> void:
 	var f := _fps.size() / _ft; _fps.clear(); _ft = 0
 	# Im Hintergrund drosselt der Browser, das sagt nichts über das Gerät
 	if OS.has_feature("web") and not JavaScriptBridge.eval("document.visibilityState==='visible'&&document.hasFocus()", true): _lahm = 0; return
-	var lahm := f < 45 and not (f > 28.5 and f < 31.5 and level >= 3); _lahm = _lahm + 1 if lahm else 0; _flott = _flott + 1 if f > 56 else 0
-	if _lahm >= (2 if f > 25 else 1) and level < LV.size() - 1: _pech[level] = _pech.get(level, 0) + 1; _lahm = 0; _flott = 0; _level(level + 1)
-	elif _flott >= 4 and level > (1 if info.get("coarse", false) else 0) and _pech.get(level - 1, 0) < 2: _flott = 0; _level(level - 1)   # War nur ein Ruckler: wieder schöner
+	var lahm := f < 45 and not (f > 28.5 and f < 31.5 and guete >= 3); _lahm = _lahm + 1 if lahm else 0; _flott = _flott + 1 if f > 56 else 0
+	if _lahm >= (2 if f > 25 else 1) and guete < LV.size() - 1: _pech[guete] = _pech.get(guete, 0) + 1; _lahm = 0; _flott = 0; _level(guete + 1)
+	elif _flott >= 4 and guete > (1 if info.get("coarse", false) else 0) and _pech.get(guete - 1, 0) < 2: _flott = 0; _level(guete - 1)   # War nur ein Ruckler: wieder schöner

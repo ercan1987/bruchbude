@@ -1,7 +1,7 @@
 extends "res://tests/hilfe.gd"
 ## Spielt einen leisen und einen lauten Bruch in der Bank: `node tests/web.js bruch 640x360`
 func _ready() -> void:
-	Game.nr = 0; groesse(); await wait(.1); await neu(); g.guards[0].route.clear(); ok(g.state == "spiel", "Los"); await wait(1.6); await snap("start")
+	ort(0); groesse(); await wait(.1); await neu(); g.guards[0].route.clear(); ok(g.state == "spiel", "Los"); await wait(1.6); await snap("start")
 	# Laufen per Tipp
 	var p0 := g.me.position; await auf(Vector3(13, 0, 19.4)); await wait(1.2); ok(p0.distance_to(g.me.position) > 1.5, "Hingelaufen %.1f m" % p0.distance_to(g.me.position))
 	# Durch die Gasse zur Hintertür
@@ -20,7 +20,7 @@ func _ready() -> void:
 	await hin(Vector3(21.5, 0, 9)); var n0 := g.city.panels.size(); await tipp(g.hud._btn["wand"].get_center()); ok(g.armed == "wand", "Wand gewählt"); await snap("wandwahl"); await auf(Vector3(21.5, 0, 11.7)); await wait(1.4); ok(g.city.panels.size() == n0 + 1, "Wand steht"); await snap("wand")
 	ok(g.city.path(Vector3(21.5, 0, 9), Vector3(21.5, 0, 14))[-1].distance_to(Vector3(21.5, 0, 14)) > 1 or not g.city.clear(Vector3(21.5, 0, 9), Vector3(21.5, 0, 14)), "Weg versperrt")
 	await hin(Vector3(21.2, 0, 4)); await hin(Vector3(12.5, 0, 12)); await hin(Vector3(9, 0, 20)); await wait(2.2); ok(g.trunk > 0 and g.bag.is_empty(), "Beute im Auto %d" % g.trunk); await snap("auto")
-	ok(not g.alarm, "Ganzer Bruch ohne Alarm"); await tu("auto"); ok(g.state == "flucht", "Flucht"); await wait(.6); await snap("flucht"); await wait(2.2); var f: Node = finde("Fahrt"); ok(f != null and f.d.sterne[0], "Weiter zur Fahrt"); g = null; f.queue_free()
+	ok(not g.alarm, "Ganzer Bruch ohne Alarm"); await tu("auto"); ok(g.state == "flucht", "Flucht"); await wait(.6); await snap("flucht"); await wait(2.2); var f: Node = finde("Karte"); ok(f != null and f.modus == "karte", "Leise geht es ohne Verfolger heim"); g = null; if f: f.queue_free()
 	# ---------- Laut ----------
 	await neu(); await wait(.3); g.guards[1].position = Vector3(16, 0, 20.2)
 	g.me.position = Vector3(32.4, 0, 12); g.view = g.me.position; await wait(.5); g.job = {"id": "setzen", "tool": "dyn", "stand": Vector3(30.6, 0, 9), "far": 4.0, "time": 0.0}; g._walk_to(Vector3(31, 0, 9)); await wait(1.0); await hin(Vector3(32.5, 0, 14)); await snap("zuender"); await wait(1.4); await snap("bumm")

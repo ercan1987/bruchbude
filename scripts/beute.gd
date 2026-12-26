@@ -1,6 +1,7 @@
 class_name Beute
 extends RefCounted
 ## Alles, was man klauen kann
+const NAME := {"stein": "den Riesendiamanten", "nase": "die Goldene Nase", "klo": "das goldene Klo", "rezept": "das Geheimrezept", "krone": "die Krone", "ei": "das Goldei"}
 const KG := {"nase": 4, "klo": 3, "ei": 3}
 static func netz(kind: String) -> ArrayMesh: return Kit.lager("beute_" + kind, func(q: Kit) -> void: form(q, kind))
 static func stueck(kind: String) -> MeshInstance3D: return Kit.stueck(netz(kind))

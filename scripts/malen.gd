@@ -39,6 +39,17 @@ func txt(f: Font, p: Vector2, s: String, z: int, c: Color, al := HORIZONTAL_ALIG
 func rand(f: Font, p: Vector2, s: String, z: int, c: Color, al := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0, dick := 9, rc := INK) -> void: draw_string_outline(f, p, s, al, w, z, dick, rc); draw_string(f, p, s, al, w, z, c)
 func wide(f: Font, s: String, z: int) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
 func on_screen(p: Vector3) -> Vector2: return b.cam.unproject_position(p)
+## Balken mit fünf Sternen: füllt sich mit den Punkten
+func _balken(r: Rect2, punkte: int, plan: Dictionary) -> void:
+	box(Rect2(r.position + Vector2(0, 3), r.size), Color(INK, .35), 20); box(r, INK, 20); var st: Array = plan.get("sterne", [1, 2, 3, 4, 5]); var top := float(st[4]); var w := r.size.x - 44; var x0 := r.position.x + 20; var y := r.get_center().y
+	var stellen := []; for i in 5: stellen.append((i + 1) / 5.0)
+	# Gleichmäßig verteilt, damit man jeden Stern gut sieht
+	var k := 0.0
+	for i in 5:
+		if punkte >= st[i]: k = stellen[i]; continue
+		var von := 0.0 if i == 0 else float(st[i - 1]); k = i * .2 + .2 * clampf((punkte - von) / maxf(1, float(st[i]) - von), 0, 1); break
+	draw_line(Vector2(x0, y), Vector2(x0 + w, y), Color(CREAM, .18), 9, true); if k > .01: draw_line(Vector2(x0, y), Vector2(x0 + w * k, y), MUST if top > 0 else TEAL, 9, true)
+	for i in 5: var an: bool = punkte >= st[i]; _star(Vector2(x0 + w * stellen[i], y), 13, INK); _star(Vector2(x0 + w * stellen[i], y), 10.5, MUST if an else Color("6d7a84"))
 static func euro(n: int) -> String:
 	var s := str(n); var o := ""
 	while s.length() > 3: o = "." + s.right(3) + o; s = s.left(-3)
@@ -150,3 +161,7 @@ func _icon(n: String, p: Vector2, c := CREAM, k := 1.0, al := 1.0) -> void:
 		"knall": _icon("dyn", p, c, k, al)
 		"muede": for i in 3: txt(bold, p + Vector2(-12 + i * 8, 9 - i * 7) * k, "Z", int((10 + i * 4) * k), c)
 		"geld": draw_circle(p, 11 * k, Color(MUST, al), true, -1, true); draw_circle(p, 8 * k, Color("ffd76a", al), true, -1, true); txt(bold, p + Vector2(-10, 5) * k, "€", int(14 * k), Color("8a4a08", al), HORIZONTAL_ALIGNMENT_CENTER, 20 * k)
+		"uhr": draw_circle(p, 11 * k, c, true, -1, true); draw_circle(p, 8 * k, INK, true, -1, true); L.call(Vector2.ZERO, Vector2(0, -5.5), 2.2); L.call(Vector2.ZERO, Vector2(4, 2), 2.2); L.call(Vector2(-4, -14), Vector2(4, -14), 3)
+		"schacht": box(Rect2(p + Vector2(-12, -10) * k, Vector2(24, 20) * k), c, int(4 * k)); for i in 3: draw_line(p + Vector2(-8, -5 + i * 5) * k, p + Vector2(8, -5 + i * 5) * k, INK, 2.6 * k, true)
+		"saug": draw_circle(p, 12 * k, c, true, -1, true); draw_arc(p, 8.5 * k, 0, TAU, 24, INK, 1.6 * k, true); for x: float in [-3.6, 3.6]: draw_circle(p + Vector2(x, -3) * k, 1.9 * k, INK, true, -1, true); draw_circle(p + Vector2(0, 4) * k, 2.6 * k, Color(RED, al), true, -1, true)
+		"strauss": L.call(Vector2(2, -9), Vector2(0, 2), 4); draw_circle(p + Vector2(-3, 5) * k, 8 * k, c, true, -1, true); draw_circle(p + Vector2(3, -10) * k, 4.5 * k, c, true, -1, true); draw_colored_polygon(PackedVector2Array([p + Vector2(6, -12) * k, p + Vector2(14, -9) * k, p + Vector2(6, -7) * k]), Color(MUST, al)); draw_circle(p + Vector2(4, -11) * k, 1.3 * k, INK, true, -1, true)

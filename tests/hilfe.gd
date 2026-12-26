@@ -33,7 +33,9 @@ func tu(id: String, s := 12.0) -> bool:
 	return false
 func neu() -> void:
 	if g: g.queue_free(); await get_tree().process_frame
+	if Game.plan.is_empty(): Game.level = 0; Game.plan = Levels.frei(0)
 	Game.direkt = true; g = load("res://scenes/main.tscn").instantiate(); add_child(g); await wait(.4)
+func ort(i: int, d := "") -> void: Game.level = 0; Game.plan = Levels.frei(i, d)
 func groesse() -> void:
 	for a in OS.get_cmdline_user_args(): if a.contains("x") and a.split("x")[0].is_valid_int(): get_window().size = Vector2i(int(a.split("x")[0]), int(a.split("x")[1]))
 
@@ -45,7 +47,7 @@ func warte(f: Callable, s := 20.0) -> bool:
 		if f.call(): return true
 		await get_tree().process_frame
 	return false
-func los(i: int, d := "") -> void: Game.nur_bruch = true; Game.nr = i; Kasse.dreh[i] = d; await neu(); blind(true); await wait(.2)
+func los(i: int, d := "") -> void: Game.nur_bruch = true; ort(i, d); await neu(); blind(true); await wait(.2)
 func weg_mit(n: Array) -> void: for i: int in n: g.guards[i].stun(999)
 func finde(art: String) -> Node:
 	for c in get_children(): if c.get_script() and c.get_script().get_global_name() == art: return c

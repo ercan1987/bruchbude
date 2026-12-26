@@ -3,6 +3,11 @@ extends Node3D
 ## Wachleute und Polizei: Runde laufen, stutzen, nachsehen, jagen, Wände einrennen
 var g: Game
 var cop := false
+var tempo := 1.0                  # Schwierigkeit
+var art := ""                     # flitzer: rennt schneller als du, brocken: fällt nicht um
+var schluessel := false
+var bund: Node3D
+var _nickt := false
 var fig: Figure
 var route: Array[Vector3] = []
 var ri := 0
@@ -25,6 +30,10 @@ var _nick := randf_range(4, 14)   # Nachtschicht: bis zum nächsten Nickerchen
 
 func _ready() -> void:
 	fig = Figure.make({"coat": "3f77c4", "belt": City.CREAM, "hat": "helm", "hatc": City.CREAM, "bart": "2a2a2a" if randf() < .5 else "b8703c", "nose": randf_range(.9, 1.4), "fat": randf_range(.9, 1.15)} if cop else g.city.wache if g.city.wache.size() else {"coat": "6b4a7a", "belt": "2a2a35", "hat": "kappe", "hatc": City.PLUM, "bart": "6b4030", "fat": 1.18, "nose": 1.15})
+	if art != "": fig.free(); fig = Figure.make({"coat": "f0923a", "belt": "f4e6cb", "hat": "haar", "hair": "c23f30", "scarf": "dc4a3a", "fat": .74, "nose": .8} if art == "flitzer" else {"coat": "3a3f4c", "belt": "f0aa28", "hat": "helm", "hatc": "2a2a35", "bart": "2a2a2a", "fat": 1.42, "nose": 1.6, "brow": -.5})
+	if art == "brocken": fig.scale = Vector3.ONE * 1.28
+	if art == "flitzer": tempo *= 1.36; reach *= .86
+	if schluessel: bund = Kit.stueck(Kit.lager("schluesselbund", func(k: Kit) -> void: k.lathe(Vector3(0, 0, 0), [[.11, -.03], [.15, 0], [.11, .03], [.09, 0], [.11, -.03]], Kit.col("ffc53a", .95), 12, Basis(Vector3.BACK, PI / 2)); for i in 3: k.box(Vector3(0, -.24, (i - 1) * .1), Vector3(.05, .3, .06), Kit.col("ffc53a", .95), .02, 1, Basis(Vector3.RIGHT, (i - 1) * .4)); k.ball(Vector3(0, -.05, (i - 1) * .06), Vector3.ONE * .06, Kit.col("ffd76a", .95), 6))); bund.position = Vector3(.42, .5, 0); bund.scale = Vector3.ONE * 1.5; fig.body.add_child(bund)
 	add_child(fig); cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cone.top_level = true; cone.mesh = ArrayMesh.new()
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/kegel.gdshader"); cone.material_override = m; add_child(cone); look = rotation.y; rotation.y = 0; fig.rotation.y = look; fig.face = look
 	if route.size(): _go(route[0])
@@ -36,6 +45,8 @@ func _go(p: Vector3) -> void: goal = p; way = g.city.path(position, p, true); _r
 func hear(p: Vector3) -> void:
 	if awake() and not (state == "jagd" and _lost < .5): state = "hin"; wait = 4; _go(p); Sfx.play("hm", -4)
 func stun(s: float, bag := false) -> void:
+	if schluessel and not _nickt: g.schluessel_los(self)
+	_nickt = false
 	dizzy = s; state = "benommen"; sus = 0; fig.dizzy = true; way.clear()
 	if bag and not is_instance_valid(fig.bagged):
 		var k := Kit.new(); k.lathe(Vector3.ZERO, [[.4, 0], [.43, .1], [.42, .5], [.3, .72], [.1, .78], [.16, .92], [0, .9]], Kit.col("c9a36a", .1), 14); k.lathe(Vector3.ZERO, [[.14, .74], [.17, .77], [.14, .8]], Kit.col(City.RED), 12)
@@ -65,9 +76,9 @@ func _process(dt: float) -> void:
 	dt = minf(dt, .05); var sp := 0.0
 	var sb := g.city.schub(position) * dt; if sb != Vector3.ZERO and not g.city.blocked(position + sb + sb.normalized() * .24): position += sb
 	_stossen(dt)
-	if g.dreh == "muede" and not cop and state == "runde":
+	if g.dr("muede") and not cop and state == "runde":
 		_nick -= dt
-		if _nick <= 0: _nick = randf_range(9, 17); stun(randf_range(4, 7))
+		if _nick <= 0: _nick = randf_range(9, 17); _nickt = true; stun(randf_range(4, 7))
 	if dizzy > 0:
 		dizzy -= dt
 		if dizzy <= 0:
@@ -88,14 +99,14 @@ func _process(dt: float) -> void:
 				if way.is_empty():
 					wait -= dt; look += sin(g.t * 1.6) * dt * .9
 					if wait <= 0 and route.size(): ri = (ri + 1) % route.size(); wait = .9; _go(route[ri])
-				else: sp = 1.65 if sus < .2 else .0
+				else: sp = 1.65 * tempo if sus < .2 else .0
 				if sus >= .2 and see: _face(g.me.position, dt)
 			"starr": wait -= dt; if wait <= 0: state = "runde"
 			"hin":
 				if way.is_empty():
 					wait -= dt; look += sin(g.t * 2.3) * dt * 2
 					if wait <= 0: state = "jagd" if g.alarm else "runde"; wait = 0; if route.size(): _go(route[ri])
-				else: sp = 2.5
+				else: sp = 2.5 * tempo
 			"jagd":
 				_re -= dt; _lost = 0.0 if see else _lost + dt
 				if see or g.seen > 0:
@@ -105,7 +116,7 @@ func _process(dt: float) -> void:
 					# Spur verloren: in der Nähe suchen
 					look += sin(g.t * 3 + position.x) * dt * 2.4; wait -= dt
 					if wait <= 0: wait = randf_range(.6, 1.6); _go(g.last_seen + Vector3(randf_range(-7, 7), 0, randf_range(-6, 6)))
-				sp = 3.05 if cop else 2.8
+				sp = (3.05 if cop else 2.8) * tempo * (.82 if art == "brocken" else 1.0)
 		if sp > 0 and way.size(): sp = _walk(sp, dt)
 		if state == "jagd" and position.distance_to(g.me.position) < .85 and see and g.hecht <= 0: g.grab(dt)
 	fig.speed = sp; fig.hurry = state == "jagd"; fig.face = look; _n += 1
