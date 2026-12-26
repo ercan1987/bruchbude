@@ -56,6 +56,7 @@ Wünsche von Ercan, die weiter gelten:
 - Mit und ohne Schatten braucht die Sonne verschiedene Stärken (`g_day`, gesetzt in `Buehne._level`)
 - Die Fahrt biegt die Welt im Schattierer (`g_biege`). Kopien von `Kit.material()` brauchen den Wert auch (`Fahrt._kopien`)
 - Netze, die öfter vorkommen, über `Kit.lager(name, bau)` holen. `Kit.box` ohne `taper` ist schnell, mit `taper` langsam
+- Die Grafikstufe (`Buehne.level`) gilt über Szenen hinweg, sinkt bei Rucklern und steigt wieder, wenn es flüssig läuft. Im Hintergrund-Tab wird nicht gemessen
 - Wachen nutzen ein eigenes Wegenetz (`City.hunt`), in dem gesetzte Wände teuer, aber passierbar sind
 - **Ohne Godot bauen:** Godot 4.8 ist im Arbeitsbereich nicht zu bekommen. `python3 web/packen.py` tauscht Skripte und Shader in `docs/index.pck` aus und legt neue Musik (`.ogg`) roh dazu. Der Rest bleibt aus dem alten Paket. Neue Klänge aus Code (`Sfx.CODE`). Mit Godot geht weiter `web/bauen.sh`
 - **Testen ohne Godot:** `node tests/web.js <Test> 640x360`. Bei Schreibfehlern zuerst `lesen`. Testnamen brauchen genau fünf Zeichen

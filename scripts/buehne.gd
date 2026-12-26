@@ -11,6 +11,9 @@ var t := 0.0
 var shake := 0.0
 var bits: Array[Dictionary] = []
 static var level := -1            # Grafikstufe, gilt über Szenen hinweg
+static var _pech := {}            # Stufe -> wie oft zu langsam
+var _lahm := 0
+var _flott := 0
 var _fps := PackedFloat32Array()
 var _ft := 0.0
 var _fl := 0
@@ -97,4 +100,8 @@ func _measure() -> void:
 	_fps.append(ms)
 	if _ft < 2.5: return
 	var f := _fps.size() / _ft; _fps.clear(); _ft = 0
-	if f < 45 and level < LV.size() - 1 and not (f > 28.5 and f < 31.5 and level >= 3): _level(level + 1)
+	# Im Hintergrund drosselt der Browser, das sagt nichts über das Gerät
+	if OS.has_feature("web") and not JavaScriptBridge.eval("document.visibilityState==='visible'&&document.hasFocus()", true): _lahm = 0; return
+	var lahm := f < 45 and not (f > 28.5 and f < 31.5 and level >= 3); _lahm = _lahm + 1 if lahm else 0; _flott = _flott + 1 if f > 56 else 0
+	if _lahm >= (2 if f > 25 else 1) and level < LV.size() - 1: _pech[level] = _pech.get(level, 0) + 1; _lahm = 0; _flott = 0; _level(level + 1)
+	elif _flott >= 4 and level > (1 if info.get("coarse", false) else 0) and _pech.get(level - 1, 0) < 2: _flott = 0; _level(level - 1)   # War nur ein Ruckler: wieder schöner
